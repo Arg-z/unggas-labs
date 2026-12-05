@@ -6,6 +6,7 @@ const TOLERANCE = 1e-6;
 
 export function verifySolution(model: BuiltModel, fractions: number[], batchKg: number): VerificationReport {
   const nutrientViolations: string[] = [];
+  const softDeviations: string[] = [];
   const inclusionViolations: string[] = [];
   let costPerKg = 0;
   let mass = 0;
@@ -35,8 +36,14 @@ export function verifySolution(model: BuiltModel, fractions: number[], batchKg: 
   }
 
   for (const row of model.rows) {
-    if (row.kind !== "nutrient") continue;
+    if (row.kind === "mass") continue;
     const value = row.coefficients.reduce((total, coefficient, index) => total + coefficient * fractions[index], 0);
+    if (row.kind === "soft") {
+      if (row.upper !== null && value > row.upper + TOLERANCE) {
+        softDeviations.push(`${row.label}: ${(value - row.upper).toFixed(4)} above the target bound.`);
+      }
+      continue;
+    }
     if (row.lower !== null && value < row.lower - TOLERANCE) {
       nutrientViolations.push(`${row.label}: ${value.toFixed(4)} below minimum ${row.lower.toFixed(4)}.`);
     }
@@ -50,6 +57,7 @@ export function verifySolution(model: BuiltModel, fractions: number[], batchKg: 
     costPerKg,
     costTotal: costPerKg * batchKg,
     nutrientViolations,
+    softDeviations,
     inclusionViolations,
     passed: nutrientViolations.length === 0 && inclusionViolations.length === 0,
     scientific: model.scientific,

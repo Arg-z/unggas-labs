@@ -15,7 +15,7 @@ const result: SolveResult = {
     { nutrientId: "cp", value: 200, unit: "%", min: 180, max: 250, target: 200, deviation: 0, status: "within", sourceContribution: [] },
     { nutrientId: "me", value: 3000, unit: "kcal/kg", min: 2900, status: "within", sourceContribution: [] },
   ],
-  verification: { massBalancePct: 100, costPerKg: 1000, costTotal: 1_000_000, nutrientViolations: [], inclusionViolations: [], passed: true },
+  verification: { massBalancePct: 100, costPerKg: 1000, costTotal: 1_000_000, nutrientViolations: [], softDeviations: [], inclusionViolations: [], passed: true },
   diagnostics: [],
   duals: null,
   solver: { name: "HiGHS", version: "test", wasm: true },

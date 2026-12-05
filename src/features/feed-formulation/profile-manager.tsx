@@ -66,7 +66,7 @@ export function ProfileManager({ mode, profileId, locale }: { mode: "list" | "ed
   const [sort, setSort] = useState<"name" | "updated">("updated");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [nutrientChoice, setNutrientChoice] = useState(selectableDefinitionIds()[0] ?? "");
+  const [nutrientChoice, setNutrientChoice] = useState(selectableDefinitionIds()[0] ?? "energy_me_unspecified");
 
   async function refresh() {
     await initFeedStorage();
@@ -251,7 +251,7 @@ export function ProfileManager({ mode, profileId, locale }: { mode: "list" | "ed
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-4">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Nutrient constraints</h2>
-          <Select aria-label="Add nutrient definition" className="ml-auto h-9 w-72" value={nutrientChoice} onChange={(event) => setNutrientChoice(event.target.value)}>
+          <Select aria-label="Add nutrient definition" className="ml-auto h-11 w-full sm:h-9 sm:w-72" value={nutrientChoice} onChange={(event) => setNutrientChoice(event.target.value)}>
             {selectableDefinitionIds().map((id) => {
               const definition = getNutrientV2(id);
               return <option key={id} value={id}>{definition.scientificName} · {definition.canonicalUnit}</option>;

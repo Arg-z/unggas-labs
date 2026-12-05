@@ -67,10 +67,11 @@ const SOLVER_OPTIONS = {
 function nutrientRowsFromLines(
   lines: { ingredient: Ingredient; pct: number }[],
   constraints: ConstraintSetting[],
+  normalized: Record<string, number>,
 ): NutrientResultRow[] {
   return constraints.map((constraint) => {
     const value = lines.reduce((total, line) => {
-      const nutrient = line.ingredient.nutrients[constraint.nutrientId];
+      const nutrient = normalized[`${line.ingredient.id}:${constraint.nutrientId}`] ?? line.ingredient.nutrients[constraint.nutrientId];
       return nutrient === null || nutrient === undefined ? total : total + (nutrient * line.pct) / 100;
     }, 0);
     const min = constraint.min ?? undefined;
@@ -91,7 +92,7 @@ function nutrientRowsFromLines(
       status,
       sourceContribution: lines
         .map((line) => {
-          const nutrient = line.ingredient.nutrients[constraint.nutrientId];
+          const nutrient = normalized[`${line.ingredient.id}:${constraint.nutrientId}`] ?? line.ingredient.nutrients[constraint.nutrientId];
           if (nutrient === null || nutrient === undefined) return null;
           return { ingredientId: line.ingredient.id, value: (nutrient * line.pct) / 100 };
         })
@@ -143,7 +144,7 @@ function manualResult(
     cost: (line.pct / 100) * byId[line.ingredient.id].pricePerKg,
   }));
   const costPerKg = composition.reduce((total, row) => total + row.cost, 0);
-  const nutrients = nutrientRowsFromLines(lines, input.constraints);
+  const nutrients = nutrientRowsFromLines(lines, input.constraints, scientific.normalized);
   const violations: string[] = [];
   if (Math.abs(mass - 100) > 1e-6) violations.push(`Manual inclusion sums to ${mass.toFixed(4)}%, not 100%.`);
   for (const row of nutrients) {
@@ -165,6 +166,7 @@ function manualResult(
       costPerKg,
       costTotal: costPerKg * input.batchKg,
       nutrientViolations: violations.filter((item) => !item.startsWith("Manual inclusion")),
+      softDeviations: [],
       inclusionViolations: violations.filter((item) => item.startsWith("Manual inclusion")),
       passed: violations.length === 0,
     },
@@ -323,7 +325,7 @@ export async function solveFormulation(
         cost: (line.pct / 100) * price,
       };
     });
-  const nutrients = nutrientRowsFromLines(lines, input.constraints);
+  const nutrients = nutrientRowsFromLines(lines, input.constraints, model.scientific.normalized);
   const duals: DualInfo[] = [];
   for (const row of model.rows) {
     const keys = row.lower !== null && row.upper !== null && Math.abs(row.lower - row.upper) < 1e-12 ? [row.id] : [`${row.id}_min`, `${row.id}_max`];

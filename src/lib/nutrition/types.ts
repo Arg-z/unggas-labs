@@ -226,6 +226,7 @@ export interface VerificationReport {
   costPerKg: number;
   costTotal: number;
   nutrientViolations: string[];
+  softDeviations: string[];
   inclusionViolations: string[];
   passed: boolean;
   scientific?: ScientificValidationResult;

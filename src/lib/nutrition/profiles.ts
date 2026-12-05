@@ -63,34 +63,19 @@ export interface ProfileValidation {
   valid: boolean;
 }
 
-const BASE_TO_LEGACY: Record<string, NutrientId> = {
-  lysine: "lys",
-  methionine: "met",
-  cystine: "cys",
-  methionine_cystine: "mcy",
-  threonine: "thr",
-  tryptophan: "trp",
-  arginine: "arg",
-  valine: "val",
-  isoleucine: "ile",
-  leucine: "leu",
-  histidine: "his",
-  phenylalanine: "phe",
-};
+/**
+ * Only the canonical definition that the legacy dataset actually records is
+ * selectable. Scientifically distinct definitions (AMEn, SID lysine, phytate P,
+ * etc.) must not be collapsed into the same slot: the solver cannot represent
+ * them, so they are rejected explicitly instead of being silently remapped.
+ */
+const DEFAULT_V2_TO_LEGACY = new Map<string, NutrientId>(
+  (Object.entries(LEGACY_NUTRIENT_MAP) as [NutrientId, { id: string }][]).map(([legacy, mapping]) => [mapping.id, legacy]),
+);
 
-/** Map a Registry V2 definition to the legacy model slot used by the solver. */
+/** Map a canonical Registry V2 definition to the legacy model slot used by the solver. */
 export function legacyForV2(id: string): NutrientId | null {
-  if (id.startsWith("energy_")) return "me";
-  if (id === "phosphorus_total") return "p";
-  if (id.startsWith("phosphorus_")) return "avP";
-  if (id === "crude_protein") return "cp";
-  if (id === "crude_fat") return "fat";
-  if (id === "crude_fiber") return "cf";
-  if (id === "calcium_total") return "ca";
-  if (id === "sodium") return "na";
-  if (id === "chloride") return "cl";
-  const base = id.replace(/_(total|aid|sid|tid|digestible_unspecified)$/, "");
-  return BASE_TO_LEGACY[base] ?? null;
+  return DEFAULT_V2_TO_LEGACY.get(id) ?? null;
 }
 
 export function selectableDefinitionIds(): NutrientIdV2[] {
@@ -159,6 +144,7 @@ export function validateCustomProfile(profile: CustomProfile): ProfileValidation
   if (profile.constraints.length > 200) errors.push("A profile cannot contain more than 200 constraints.");
 
   const seen = new Set<string>();
+  const seenSlots = new Set<NutrientId>();
   for (const constraint of profile.constraints) {
     const definition = NUTRIENT_REGISTRY_V2.find((item) => item.id === constraint.nutrientIdV2);
     const label = definition?.scientificName ?? constraint.nutrientIdV2;
@@ -171,6 +157,8 @@ export function validateCustomProfile(profile: CustomProfile): ProfileValidation
     }
     if (seen.has(constraint.nutrientIdV2)) errors.push(`${label}: duplicate constraint.`);
     seen.add(constraint.nutrientIdV2);
+    if (seenSlots.has(constraint.nutrientId)) errors.push(`${label}: another constraint already uses the ${constraint.nutrientId} formulation slot.`);
+    seenSlots.add(constraint.nutrientId);
     if (constraint.unit !== definition.canonicalUnit) errors.push(`${label}: unit must be ${definition.canonicalUnit}.`);
     if (constraint.basis !== "as_fed") errors.push(`${label}: only as-fed basis is supported by the current solver.`);
     for (const [field, value] of [["minimum", constraint.min], ["maximum", constraint.max], ["target", constraint.target]] as const) {
@@ -192,7 +180,10 @@ export function validateCustomProfile(profile: CustomProfile): ProfileValidation
 export function toRequirementProfile(profile: CustomProfile): RequirementProfile {
   const constraints: Partial<Record<NutrientId, NutrientConstraint>> = {};
   const definitions: Partial<Record<NutrientId, string>> = {};
+  const usedSlots = new Set<NutrientId>();
   for (const constraint of profile.constraints) {
+    if (usedSlots.has(constraint.nutrientId)) throw new Error(`${constraint.nutrientIdV2}: the ${constraint.nutrientId} slot is already used by another constraint.`);
+    usedSlots.add(constraint.nutrientId);
     constraints[constraint.nutrientId] = {
       ...(constraint.min === null ? {} : { min: constraint.min }),
       ...(constraint.max === null ? {} : { max: constraint.max }),
@@ -294,7 +285,7 @@ export function parseProfileJson(text: string): CustomProfile {
     ageMax: typeof record.ageMax === "number" ? record.ageMax : null,
     ageUnit: record.ageUnit === "week" ? "week" : "day",
     notes: String(record.notes ?? ""),
-    version: 1,
+    version: typeof record.version === "number" && Number.isInteger(record.version) && record.version > 0 ? record.version : 1,
     createdAt: typeof record.createdAt === "string" ? record.createdAt : draft.createdAt,
     updatedAt: new Date().toISOString(),
     verificationStatus: "USER_PROVIDED",

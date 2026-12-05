@@ -248,9 +248,16 @@ variables.push({
       }
       continue;
     }
-    const min = constraint.min ?? null;
-    const max = constraint.max ?? null;
-    if (min === null && max === null) continue;
+    let min = constraint.min ?? null;
+    let max = constraint.max ?? null;
+    if (min === null && max === null && (constraint.target ?? null) !== null) {
+      min = constraint.target ?? null;
+      max = constraint.target ?? null;
+    }
+    if (min === null && max === null) {
+      errors.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: active hard constraint has no minimum, maximum or target.`);
+      continue;
+    }
     if (min !== null && (!Number.isFinite(min) || min < 0)) {
       errors.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: minimum must be finite and non-negative.`);
     }
