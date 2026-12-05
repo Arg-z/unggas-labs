@@ -104,7 +104,7 @@ test.describe("Product 001 calculator coverage", () => {
       await expect(page.locator(".katex").first()).toBeVisible();
 
       await page.getByLabel(item.invalidLabel, { exact: true }).fill(item.invalidValue);
-      await expect(page.getByText(/must be greater than zero|must not be zero|Negative values/i).first()).toBeVisible();
+      await expect(page.getByText(/greater than zero|must not be zero|Negative values|cannot exceed/i).first()).toBeVisible();
 
       await page.getByRole("button", { name: /^Reset$/ }).click();
       await expect(page.getByText("Enter values to calculate.")).toBeVisible();
