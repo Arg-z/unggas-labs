@@ -207,6 +207,10 @@ export interface CompositionRow {
   kg: number;
   pricePerKg: number;
   cost: number;
+  sourceRef?: string;
+  verificationStatus?: string;
+  licenseStatus?: string;
+  scientificDefinitions?: Record<string, string>;
 }
 
 export interface NutrientResultRow {

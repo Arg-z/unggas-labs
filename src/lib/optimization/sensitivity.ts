@@ -15,11 +15,27 @@ export interface SensitivityScenario {
 export interface SensitivityReport {
   baseline: SolveResult;
   scenarios: SensitivityScenario[];
+  method: "scenario-reoptimization";
+  limitations: string[];
   note: string;
 }
 
 const PRICE_CHANGES = [-20, -10, 10, 20];
-const FOCUS_IDS = ["maize-yellow", "soybean-meal-48", "fish-meal-65"];
+
+/**
+ * Selects the ingredients with the largest cost contribution in the baseline.
+ * Scenario analysis is data-driven; no ingredient list is hardcoded.
+ */
+export function deriveFocusIngredients(baseline: SolveResult, catalogue: Ingredient[], limit = 3): string[] {
+  const enabled = new Set(baseline.input.selections.filter((selection) => selection.enabled).map((selection) => selection.ingredientId));
+  const priceById = new Map(catalogue.map((ingredient) => [ingredient.id, ingredient.pricePerKg]));
+  return baseline.composition
+    .filter((row) => enabled.has(row.ingredientId))
+    .map((row) => ({ id: row.ingredientId, cost: (row.pct / 100) * (priceById.get(row.ingredientId) ?? row.pricePerKg) }))
+    .sort((a, b) => b.cost - a.cost)
+    .slice(0, limit)
+    .map((row) => row.id);
+}
 
 function shiftPrices(input: FormulationInput, ids: Set<string>, pct: number): FormulationInput {
   return {
@@ -46,6 +62,8 @@ export async function runSensitivity(
     return {
       baseline,
       scenarios: [],
+      method: "scenario-reoptimization",
+      limitations: ["Sensitivity requires an optimal baseline."],
       note: "Sensitivity requires a verified optimal baseline. The current model is not optimal.",
     };
   }
@@ -83,7 +101,7 @@ export async function runSensitivity(
   for (const pct of PRICE_CHANGES) {
     await run(`${pct > 0 ? "+" : ""}${pct}% all selected ingredients`, "all", enabled, pct);
   }
-  for (const ingredientId of FOCUS_IDS) {
+  for (const ingredientId of deriveFocusIngredients(baseline, catalogue)) {
     if (!enabled.has(ingredientId)) continue;
     const name = catalogue.find((item) => item.id === ingredientId)?.name.en ?? ingredientId;
     for (const pct of [-10, 10]) {
@@ -94,6 +112,12 @@ export async function runSensitivity(
   return {
     baseline,
     scenarios,
-    note: "Scenario analysis re-solves the same model with changed prices. Cost changes are linear in this model. Shadow prices, when shown, are local dual values from the simplex solution, not a guarantee of the next formulation.",
+    method: "scenario-reoptimization",
+    limitations: [
+      "Each scenario re-solves the full optimization model with changed prices; results are not LP duals or allowable ranges.",
+      "No shadow prices, reduced costs or ranging information are fabricated or reported.",
+      "Scenario results apply only to the selected ingredient set and constraints.",
+    ],
+    note: "Scenario re-optimization: each row re-solves the same model with the stated price change. These are not LP shadow prices, reduced costs or allowable ranges, and they do not guarantee the next formulation.",
   };
 }

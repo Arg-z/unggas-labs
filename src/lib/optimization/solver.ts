@@ -142,6 +142,10 @@ function manualResult(
     kg: (line.pct / 100) * input.batchKg,
     pricePerKg: byId[line.ingredient.id].pricePerKg,
     cost: (line.pct / 100) * byId[line.ingredient.id].pricePerKg,
+    sourceRef: line.ingredient.sourceRef,
+    verificationStatus: line.ingredient.verificationStatus,
+    licenseStatus: line.ingredient.scientific?.licenseStatus,
+    scientificDefinitions: line.ingredient.scientific?.nutrientDefinitionsV2,
   }));
   const costPerKg = composition.reduce((total, row) => total + row.cost, 0);
   const nutrients = nutrientRowsFromLines(lines, input.constraints, scientific.normalized);
@@ -323,6 +327,10 @@ export async function solveFormulation(
         kg: (line.pct / 100) * input.batchKg,
         pricePerKg: price,
         cost: (line.pct / 100) * price,
+        sourceRef: line.ingredient.sourceRef,
+        verificationStatus: line.ingredient.verificationStatus,
+        licenseStatus: line.ingredient.scientific?.licenseStatus,
+        scientificDefinitions: line.ingredient.scientific?.nutrientDefinitionsV2,
       };
     });
   const nutrients = nutrientRowsFromLines(lines, input.constraints, model.scientific.normalized);

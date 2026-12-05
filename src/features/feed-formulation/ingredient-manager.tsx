@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import type { Ingredient, IngredientCategory, NutrientId } from "@/lib/nutrition/types";
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { INGREDIENTS } from "@/data/feed/ingredients";
-import { initFeedStorage, loadCustomIngredientsAsync, saveCustomIngredientsAsync } from "@/features/feed-formulation/db";
+import { clearLastResultAsync, initFeedStorage, loadCustomIngredientsAsync, saveCustomIngredientsAsync } from "@/features/feed-formulation/db";
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
 import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
 import { parseIngredientsJson, serializeIngredients } from "@/lib/nutrition/interchange";
+import { filterIngredients, type IngredientSort } from "@/features/feed-formulation/ingredient-filter";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -24,6 +25,16 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   const [custom, setCustom] = useState<Ingredient[]>([]);
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState(() => customIngredientTemplate());
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<IngredientCategory | "all">("all");
+  const [status, setStatus] = useState<"all" | "verified" | "unverified">("all");
+  const [sort, setSort] = useState<IngredientSort>("name");
+  const catalogue = useMemo(() => [...INGREDIENTS, ...custom], [custom]);
+  const filtered = useMemo(
+    () => filterIngredients(catalogue, { query, category, status, sort }),
+    [catalogue, query, category, status, sort],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -35,11 +46,36 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   async function persist(next: Ingredient[]) {
     await saveCustomIngredientsAsync(next);
     setCustom(next);
+    await clearLastResultAsync().catch(() => undefined);
   }
 
-  async function add() {
+  function edit(ingredient: Ingredient) {
+    setEditingId(ingredient.id);
+    setDraft(JSON.parse(JSON.stringify(ingredient)) as Ingredient);
+    setMessage(`Editing ${ingredient.name.en}.`);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft(customIngredientTemplate());
+    setMessage("Edit cancelled.");
+  }
+
+  async function saveDraft() {
     if (!draft.name.en.trim() || !Number.isFinite(draft.pricePerKg) || draft.pricePerKg < 0) {
       setMessage("Name and a finite, non-negative price are required.");
+      return;
+    }
+    if (!Number.isFinite(draft.minInclusionPct) || !Number.isFinite(draft.maxInclusionPct) || draft.minInclusionPct < 0 || draft.maxInclusionPct > 100 || draft.minInclusionPct > draft.maxInclusionPct) {
+      setMessage("Inclusion limits must satisfy 0 ≤ minimum ≤ maximum ≤ 100.");
+      return;
+    }
+    if (editingId) {
+      const next = custom.map((item) => (item.id === editingId ? { ...draft, id: editingId, official: false } : item));
+      await persist(next);
+      setEditingId(null);
+      setDraft(customIngredientTemplate());
+      setMessage("Custom ingredient updated; the last solved result was invalidated.");
       return;
     }
     if (custom.some((item) => item.id === draft.id)) {
@@ -48,7 +84,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
     }
     await persist([...custom, { ...draft, official: false }]);
     setDraft(customIngredientTemplate());
-    setMessage("Custom ingredient saved locally.");
+    setMessage("Custom ingredient saved locally; the last solved result was invalidated.");
   }
 
   function exportCsv() {
@@ -211,6 +247,9 @@ export function IngredientManager({ locale }: { locale: Locale }) {
           <Field label="Name (Indonesian)" htmlFor="ci-name-id"><Input id="ci-name-id" value={draft.name.id} onChange={(event) => setDraft({ ...draft, name: { ...draft.name, id: event.target.value } })} /></Field>
           <Field label="Category" htmlFor="ci-category"><Select id="ci-category" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value as IngredientCategory })}>{CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></Field>
           <Field label="Price per kg (IDR)" htmlFor="ci-price"><Input id="ci-price" type="number" min={0} step="any" value={draft.pricePerKg} onChange={(event) => setDraft({ ...draft, pricePerKg: Number(event.target.value) })} /></Field>
+          <Field label="Min inclusion %" htmlFor="ci-min"><Input id="ci-min" type="number" min={0} max={100} step="any" value={draft.minInclusionPct} onChange={(event) => setDraft({ ...draft, minInclusionPct: Number(event.target.value) })} /></Field>
+          <Field label="Max inclusion %" htmlFor="ci-max"><Input id="ci-max" type="number" min={0} max={100} step="any" value={draft.maxInclusionPct} onChange={(event) => setDraft({ ...draft, maxInclusionPct: Number(event.target.value) })} /></Field>
+          <Field label="Source reference" htmlFor="ci-source"><Input id="ci-source" value={draft.sourceRef} onChange={(event) => setDraft({ ...draft, sourceRef: event.target.value })} /></Field>
           {CORE.map((nutrientId) => {
             const nutrient = NUTRIENT_BY_ID[nutrientId];
             return (
@@ -220,25 +259,50 @@ export function IngredientManager({ locale }: { locale: Locale }) {
             );
           })}
         </div>
-        <Button className="mt-3" onClick={add}>Save custom ingredient</Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button onClick={() => void saveDraft()}>{editingId ? "Save changes" : "Add custom ingredient"}</Button>
+          {editingId ? <Button variant="outline" onClick={cancelEdit}>Cancel edit</Button> : null}
+        </div>
       </Card>
 
       <Card className="overflow-hidden">
-        <div className="border-b border-line p-4"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Ingredient catalogue</h2></div>
+        <div className="border-b border-line p-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Ingredient catalogue</h2>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Input aria-label="Search ingredients" placeholder="Search name or ID" value={query} onChange={(event) => setQuery(event.target.value)} />
+            <Select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value as IngredientCategory | "all")}>
+              <option value="all">All categories</option>
+              {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+            </Select>
+            <Select aria-label="Filter by scientific status" value={status} onChange={(event) => setStatus(event.target.value as "all" | "verified" | "unverified")}>
+              <option value="all">All statuses</option>
+              <option value="verified">Verified / licensed data</option>
+              <option value="unverified">Unverified user data</option>
+            </Select>
+            <Select aria-label="Sort ingredients" value={sort} onChange={(event) => setSort(event.target.value as IngredientSort)}>
+              <option value="name">Sort by name</option>
+              <option value="price">Sort by price</option>
+              <option value="status">Sort by status</option>
+            </Select>
+          </div>
+          <p className="mt-2 text-xs text-muted">{filtered.length} of {catalogue.length} ingredients · reference ingredients remain read-only.</p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-surface-2 text-left text-xs text-muted"><tr><th className="p-2">Name</th><th className="p-2">Category</th><th className="p-2">Price/kg</th><th className="p-2">Source</th><th className="p-2">Quality</th><th className="p-2">Action</th></tr></thead>
+            <thead className="bg-surface-2 text-left text-xs text-muted"><tr><th scope="col" className="p-2">Name</th><th scope="col" className="p-2">Category</th><th scope="col" className="p-2">Price/kg</th><th scope="col" className="p-2">Inclusion</th><th scope="col" className="p-2">Source</th><th scope="col" className="p-2">Status</th><th scope="col" className="p-2">Action</th></tr></thead>
             <tbody>
-              {[...INGREDIENTS, ...custom].map((ingredient) => (
+              {filtered.map((ingredient) => (
                 <tr key={ingredient.id} className="border-t border-line/70">
                   <td className="p-2"><span className="block font-medium">{ingredient.name[locale]}</span><span className="block text-xs text-muted">{ingredient.id}</span></td>
                   <td className="p-2 text-muted">{ingredient.category}</td>
                   <td className="p-2 font-mono">{ingredient.pricePerKg.toLocaleString("id-ID")}</td>
+                  <td className="p-2 font-mono text-xs">{ingredient.minInclusionPct}–{ingredient.maxInclusionPct}%</td>
                   <td className="p-2 text-xs text-muted">{ingredient.official ? ingredient.sourceRef : "local-user"}</td>
-                  <td className="p-2 text-xs text-muted">{ingredient.verificationStatus}</td>
-                  <td className="p-2">{!ingredient.official ? <Button size="sm" variant="ghost" onClick={() => void persist(custom.filter((item) => item.id !== ingredient.id))}><Trash2 className="h-3.5 w-3.5" /> Delete</Button> : <span className="text-xs text-muted">read-only</span>}</td>
+                  <td className="p-2 text-xs text-muted"><span className="block">{ingredient.verificationStatus}</span><span className="block">{ingredient.scientific?.licenseStatus ?? "LICENSE_UNRESOLVED"}</span></td>
+                  <td className="p-2">{!ingredient.official ? <div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => edit(ingredient)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void persist(custom.filter((item) => item.id !== ingredient.id))}><Trash2 className="h-3.5 w-3.5" /> Delete</Button></div> : <span className="text-xs text-muted">read-only</span>}</td>
                 </tr>
               ))}
+              {filtered.length === 0 ? <tr><td colSpan={7} className="p-4 text-center text-sm text-muted">No ingredients match these filters.</td></tr> : null}
             </tbody>
           </table>
         </div>

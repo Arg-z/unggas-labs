@@ -22,10 +22,19 @@ export function resultToCsv(result: SolveResult): string {
     ["Batch kg", String(result.batchKg)],
     ["Cost per kg", result.objectivePerKg === null ? "" : String(result.objectivePerKg)],
     [],
-    ["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution"],
+    ["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution", "Source", "Verification", "License"],
   ];
   for (const row of result.composition) {
-    lines.push([row.name.en, row.pct.toFixed(4), row.kg.toFixed(3), row.pricePerKg.toFixed(2), row.cost.toFixed(2)]);
+    lines.push([
+      row.name.en,
+      row.pct.toFixed(4),
+      row.kg.toFixed(3),
+      row.pricePerKg.toFixed(2),
+      row.cost.toFixed(2),
+      row.sourceRef ?? "",
+      row.verificationStatus ?? "",
+      row.licenseStatus ?? "",
+    ]);
   }
   lines.push([], ["Nutrient", "Value", "Unit", "Minimum", "Maximum", "Status"]);
   for (const row of result.nutrients) {

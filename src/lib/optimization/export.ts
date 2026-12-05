@@ -134,7 +134,7 @@ export async function buildPdf(result: SolveResult): Promise<Uint8Array> {
 
   line("Ingredient composition", { bold: true, size: 13 });
   for (const row of result.composition) {
-    line(`${row.name.en}: ${formatNumber(row.pct, 3)}% = ${formatNumber(row.kg, 2)} kg | ${formatMoney(row.pricePerKg)}/kg | ${formatMoney(row.cost)}/kg`);
+    line(`${row.name.en}: ${formatNumber(row.pct, 3)}% = ${formatNumber(row.kg, 2)} kg | ${formatMoney(row.pricePerKg)}/kg | ${formatMoney(row.cost)}/kg | source: ${row.sourceRef ?? "-"} | verification: ${row.verificationStatus ?? "-"} | license: ${row.licenseStatus ?? "-"}`);
   }
   rule();
 
@@ -202,8 +202,8 @@ export async function buildXlsx(result: SolveResult): Promise<Uint8Array> {
   ]);
 
   const composition = workbook.addWorksheet("Ingredient Composition");
-  composition.addRow(["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution"]);
-  for (const row of result.composition) composition.addRow([spreadsheetText(row.name.en), row.pct, row.kg, row.pricePerKg, row.cost]);
+  composition.addRow(["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution", "Source", "Verification", "License"]);
+  for (const row of result.composition) composition.addRow([spreadsheetText(row.name.en), row.pct, row.kg, row.pricePerKg, row.cost, spreadsheetText(row.sourceRef ?? ""), spreadsheetText(row.verificationStatus ?? ""), spreadsheetText(row.licenseStatus ?? "")]);
 
   const nutrients = workbook.addWorksheet("Nutrient Composition");
   nutrients.addRow(["Nutrient", "Value", "Unit", "Minimum", "Maximum", "Target", "Status", "Deviation"]);

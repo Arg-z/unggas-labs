@@ -376,6 +376,11 @@ export async function saveLastResultAsync(result: SolveResult): Promise<void> {
   await setPreference("lastResult", result);
 }
 
+/** Ingredient edits invalidate the last solved result used by sensitivity analysis. */
+export async function clearLastResultAsync(): Promise<void> {
+  await put("preferences", { key: "lastResult", value: null });
+}
+
 export async function loadProfilesAsync(): Promise<StoredProfile[]> {
   return (await getAll<StoredProfile>("profiles")).sort((a, b) => a.name.localeCompare(b.name));
 }
