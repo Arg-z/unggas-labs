@@ -117,12 +117,24 @@ function validateInput(input: unknown): FormulationInput {
   };
 }
 
+function normalizeProfileSnapshot(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  return {
+    ...(value as Record<string, unknown>),
+    verificationStatus: "USER_PROVIDED",
+    licenseStatus: "LICENSE_UNRESOLVED",
+    productionEligible: false,
+  };
+}
+
 function validateResult(raw: unknown): SolveResult {
   if (!raw || typeof raw !== "object") throw new Error("Formulation result is missing.");
   const record = raw as Record<string, unknown>;
   if (!Array.isArray(record.composition) || !Array.isArray(record.nutrients)) throw new Error("Formulation result is malformed.");
+  const result = record as unknown as SolveResult;
   return {
-    ...(record as unknown as SolveResult),
+    ...result,
+    ...(result.input && typeof result.input === "object" ? { input: validateInput(result.input) } : {}),
     message: `Imported historical result, not re-verified: ${String(record.message ?? "")}`.slice(0, 2000),
     verification: null,
     scientific: null,
@@ -158,7 +170,7 @@ export function parseFormulationJson(text: string): SavedFormulation {
     schemaVersion: "2.0.0",
     input: validateInput(record.input),
     result: validateResult(record.result),
-    profileSnapshot: record.profileSnapshot as SavedFormulation["profileSnapshot"],
+    profileSnapshot: normalizeProfileSnapshot(record.profileSnapshot) as SavedFormulation["profileSnapshot"],
     imported: true,
     importedAt: now,
   };
@@ -193,16 +205,41 @@ export function parseBackup(text: string): BackupData {
   const arrays = ["formulations", "history", "ingredients", "profiles", "prices"] as const;
   for (const key of arrays) if (!Array.isArray(data[key])) throw new Error(`Backup ${key} must be an array.`);
   if ((data.formulations as unknown[]).length > 1000 || (data.ingredients as unknown[]).length > 1000 || (data.profiles as unknown[]).length > 500) throw new Error("Backup is too large.");
+  const now = new Date().toISOString();
   return {
     formulations: (data.formulations as unknown[]).map((item) => {
       if (!item || typeof item !== "object") throw new Error("Backup formulation is invalid.");
       const record = item as Record<string, unknown>;
-      return { ...record, input: validateInput(record.input), result: validateResult(record.result) } as SavedFormulation;
+      return {
+        ...record,
+        input: validateInput(record.input),
+        result: validateResult(record.result),
+        profileSnapshot: normalizeProfileSnapshot(record.profileSnapshot),
+      } as SavedFormulation;
     }),
     history: (data.history as unknown[]).map((item) => {
       if (!item || typeof item !== "object") throw new Error("Backup history is invalid.");
       const record = item as Record<string, unknown>;
-      return record as BackupData["history"][number];
+      const snapshot = record.snapshot;
+      if (!snapshot || typeof snapshot !== "object") throw new Error("Backup history snapshot is missing.");
+      const snap = snapshot as Record<string, unknown>;
+      if (typeof record.id !== "string" || !record.id) throw new Error("Backup history ID is required.");
+      if (typeof record.formulationId !== "string" || !record.formulationId) throw new Error("Backup history formulation ID is required.");
+      if (typeof snap.id !== "string" || !snap.id || typeof snap.name !== "string" || !snap.name) throw new Error("Backup history snapshot is invalid.");
+      return {
+        id: record.id,
+        formulationId: record.formulationId,
+        timestamp: typeof record.timestamp === "string" ? record.timestamp : now,
+        snapshot: {
+          ...snap,
+          input: validateInput(snap.input),
+          result: validateResult(snap.result),
+          profileSnapshot: normalizeProfileSnapshot(snap.profileSnapshot),
+          schemaVersion: "2.0.0",
+          imported: true,
+          importedAt: now,
+        } as SavedFormulation,
+      };
     }),
     ingredients: (data.ingredients as unknown[]).map(normalizedIngredient),
     profiles: (data.profiles as unknown[]).map((item) => {

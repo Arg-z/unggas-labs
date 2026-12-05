@@ -1,5 +1,6 @@
 import type { FormulationInput, Ingredient, SolveResult } from "@/lib/nutrition/types";
 import { INGREDIENTS } from "@/data/feed/ingredients";
+import { REQUIREMENT_PROFILES } from "@/data/feed/requirements";
 import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
 import type { CustomProfile } from "@/lib/nutrition/profiles";
 import { buildBackupIdMaps, remapBackup } from "@/lib/nutrition/backup-remap";
@@ -424,8 +425,48 @@ export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "
     prices: new Set((await loadPricesAsync()).map((item) => item.id)),
   };
   const existingHistory = new Set((await loadHistoryAsync()).map((item) => item.id));
-  const maps = buildBackupIdMaps(data, existing, mode, Date.now().toString(36));
+  const suffix = Date.now().toString(36);
+  const maps = buildBackupIdMaps(data, existing, mode, suffix);
   const remapped = remapBackup(data, maps);
+
+  const knownIngredients = new Set([
+    ...INGREDIENTS.map((item) => item.id),
+    ...existing.ingredients,
+    ...remapped.ingredients.map((item) => item.id),
+  ]);
+  const knownProfiles = new Set([
+    ...REQUIREMENT_PROFILES.map((item) => item.id),
+    ...existing.profiles,
+    ...remapped.profiles.map((item) => item.id),
+  ]);
+  for (const record of remapped.formulations) {
+    for (const selection of record.input.selections) {
+      if (!knownIngredients.has(selection.ingredientId)) {
+        throw new Error(`Backup formulation references missing ingredient ${selection.ingredientId}; nothing was restored.`);
+      }
+    }
+    if (record.input.profileId && !knownProfiles.has(record.input.profileId)) {
+      throw new Error(`Backup formulation references missing nutrient profile ${record.input.profileId}; nothing was restored.`);
+    }
+    for (const row of record.result.composition ?? []) {
+      if (!knownIngredients.has(row.ingredientId)) {
+        throw new Error(`Backup result references missing ingredient ${row.ingredientId}; nothing was restored.`);
+      }
+    }
+  }
+  for (const price of remapped.prices) {
+    if (!knownIngredients.has(price.ingredientId)) {
+      throw new Error(`Backup price references missing ingredient ${price.ingredientId}; nothing was restored.`);
+    }
+  }
+
+  const seenHistory = new Set<string>();
+  for (const record of remapped.history) {
+    if (seenHistory.has(record.id)) throw new Error("Backup contains duplicate history IDs; nothing was restored.");
+    seenHistory.add(record.id);
+  }
+  const usedHistoryIds = new Set(existingHistory);
+
   const db = await openDb();
   const tx = db.transaction(["formulations", "history", "ingredients", "profiles", "prices"], "readwrite");
   const stores = {
@@ -444,7 +485,14 @@ export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "
     used.formulations += 1;
   }
   for (const record of remapped.history) {
-    const id = mode === "merge" && existingHistory.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
+    let id = record.id;
+    if (mode === "merge" && usedHistoryIds.has(id)) {
+      const base = id;
+      id = `${base}-restored-${suffix}`;
+      let counter = 2;
+      while (usedHistoryIds.has(id)) id = `${base}-restored-${suffix}-${counter++}`;
+    }
+    usedHistoryIds.add(id);
     stores.history.put({ ...record, id });
   }
   for (const record of remapped.ingredients) {
