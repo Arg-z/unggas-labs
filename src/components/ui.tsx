@@ -82,7 +82,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
         {label}
       </label>
@@ -110,7 +110,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={cn(
-        "h-11 rounded-md border border-line bg-surface px-2 text-base text-foreground focus:border-accent focus:outline-none sm:h-10 sm:text-sm",
+        "h-11 w-full min-w-0 rounded-md border border-line bg-surface px-2 text-base text-foreground focus:border-accent focus:outline-none sm:h-10 sm:text-sm",
         className,
       )}
       {...props}
