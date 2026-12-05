@@ -1,0 +1,171 @@
+{
+  "sprint": "D.2",
+  "generatedAt": "2026-12-05T17:42:00.000Z",
+  "repository": "https://github.com/Arg-z/unggas-labs",
+  "commit": "eb57c42e8c90cc87f1b0d98e0b0c606cab586dae",
+  "environment": {
+    "hostname": "instabox-muse-2",
+    "os": "Ubuntu",
+    "cpu": "4 vCPU",
+    "memory": "7.8 GiB",
+    "node": "v24.22.1",
+    "pnpm": "12.15.0",
+    "browsers": {
+      "chromium": "chromium-1255",
+      "firefox": "firefox-1572",
+      "webkit": "webkit-2388"
+    }
+  },
+  "database": {
+    "name": "unggaslabs-feed",
+    "version": 2,
+    "stores": [
+      "formulations",
+      "history",
+      "ingredients",
+      "profiles",
+      "prices",
+      "preferences",
+      "metadata"
+    ],
+    "versionBump": false
+  },
+  "faultTests": {
+    "file": "e2e/indexeddb-faults.spec.ts",
+    "expectedPerBrowser": 8,
+    "browsers": ["chromium", "firefox", "webkit"],
+    "evidenceRoot": "/var/tmp/ul-d2-evidence"
+  },
+  "scenarios": [
+    {
+      "id": "A",
+      "name": "Partial v1 schema / missing multiple stores",
+      "type": "native",
+      "expected": "Upgrade to v2 creates all required stores; existing formulation and ingredient records preserved.",
+      "observed": "All 7 stores present; formulation and ingredient deep-equal; scientific metadata preserved.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "B",
+      "name": "Blocked upgrade",
+      "type": "native",
+      "expected": "Blocked upgrade surfaced; v1 data intact; close blocker and reload recovers.",
+      "observed": "Workspace showed blocked-storage alert; blocker count remained 1; reload after close upgraded successfully.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "C",
+      "name": "Concurrent connections / tabs",
+      "type": "native",
+      "expected": "Independent records remain readable and writable across tabs; closing one tab does not corrupt the other.",
+      "observed": "Records A/B/C survived cross-tab reads/writes and close/reconnect.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "D",
+      "name": "Aborted write transaction",
+      "type": "native",
+      "expected": "Abort rolls back update and create; later transaction commits.",
+      "observed": "Existing record unchanged; new record absent; subsequent explicit write committed.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "E",
+      "name": "Interrupted migration transaction",
+      "type": "simulated fault injection (DOMException in IDBObjectStore.put)",
+      "expected": "Migration fails without partial records; localStorage preserved; retry succeeds without duplication.",
+      "observed": "0 records after failure; localStorage retained; retry produced 1 formulation + 1 ingredient; second reload remained 1/1.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "F",
+      "name": "Invalid and duplicate legacy records",
+      "type": "native validation",
+      "expected": "Migration aborts before writes; localStorage preserved; no partial records.",
+      "observed": "Duplicate formulation IDs and invalid ingredient nutrient values were rejected; DB counts 0; localStorage retained.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "G",
+      "name": "QuotaExceededError write failure",
+      "type": "simulated QuotaExceededError (repository/storage boundary)",
+      "expected": "Failure reported; no false save; existing records intact; later valid save succeeds.",
+      "observed": "Workspace reported 'Could not save locally.'; later save succeeded and produced one formulation.",
+      "integrity": "PASS (simulated only)",
+      "nativeStatus": "NOT_REPRODUCED",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    },
+    {
+      "id": "H",
+      "name": "Migration idempotency and retry",
+      "type": "native",
+      "expected": "Repeated reload does not duplicate; retry after failure yields one copy; migration marker set only after completion.",
+      "observed": "Interrupted-migration retry remained 1 formulation / 1 ingredient on repeated reload; existing a5 migration idempotency tests passed in all browsers.",
+      "integrity": "PASS",
+      "browsers": {
+        "chromium": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-chromium-8" },
+        "firefox": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-firefox-8" },
+        "webkit": { "status": "passed", "evidence": "/var/tmp/ul-d2-evidence/targeted-webkit-8" }
+      }
+    }
+  ],
+  "regression": {
+    "inventoryPerBrowser": 55,
+    "chromium": { "expected": 55, "executed": 55, "passed": 54, "failed": 1, "skipped": 0, "flaky": 0, "durationMs": 74976.554, "exitCode": 1, "failure": "e2e/a5.spec.ts:174 known flaky import test", "evidence": "/var/tmp/ul-d2-evidence/regression-chromium" },
+    "firefox": { "expected": 55, "executed": 55, "passed": 55, "failed": 0, "skipped": 0, "flaky": 0, "durationMs": 89930.613, "exitCode": 0, "evidence": "/var/tmp/ul-d2-evidence/regression-firefox" },
+    "webkit": { "expected": 55, "executed": 55, "passed": 55, "failed": 0, "skipped": 0, "flaky": 0, "durationMs": 86099.619, "exitCode": 0, "evidence": "/var/tmp/ul-d2-evidence/regression-webkit" }
+  },
+  "flakyRecheck": {
+    "test": "e2e/a5.spec.ts:174",
+    "isolatedRepeatEach10": { "expected": 10, "passed": 10, "failed": 0, "durationMs": 16130.49, "exitCode": 0, "evidence": "/var/tmp/ul-d2-evidence/flaky-repeat10" },
+    "fullFile": { "expected": 13, "passed": 13, "failed": 0, "durationMs": 22636.401, "exitCode": 0, "evidence": "/var/tmp/ul-d2-evidence/flaky-file" }
+  },
+  "engineering": {
+    "typecheck": "PASS (exit 0)",
+    "lint": "PASS (exit 0)",
+    "unitIntegration": "172/172 PASS, 12 files",
+    "evidence": "/var/tmp/ul-d2-evidence/engineering"
+  },
+  "g08": {
+    "status": "PASS",
+    "limitations": [
+      "Native browser quota exhaustion was not reproduced; QuotaExceededError handling was verified through deterministic simulation only.",
+      "Fault fixtures directly deep-compare formulation and ingredient scientific records; profile, saved-history and price preservation are covered by existing persistence regression, not by the partial-v1 fault fixture.",
+      "Chromium full regression retained one known flaky import test outside the G08 migration/recovery scope; isolated repeat 10/10 and full a5 file 13/13 passed."
+    ]
+  }
+}
