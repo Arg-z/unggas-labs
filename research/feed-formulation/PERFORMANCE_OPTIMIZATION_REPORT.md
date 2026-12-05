@@ -20,8 +20,8 @@ No quantified benchmark is claimed; formal measurement is deferred to Final QA.
 - Formulation save writes formulation, history snapshot and last-result preference in one transaction.
 - Backup restore keeps validation before writes and aborts on failure.
 
-## Still open
-- Add indexes (`byName`, `byIngredient`, `byDate`) and replace full-store scans.
-- Cache the merged ingredient catalogue; avoid re-stamping every formulation on read.
-- Reduce repeated reference-data imports across `db.ts`, `defaults.ts` and `storage.ts`.
-- Measure FCP/TTI, bundle size, worker startup and solver memory on Instabox.
+## Final pass
+- IndexedDB v3 adds formulation name, history formulationId, ingredient name and price ingredientId/date indexes; price lookup uses the index.
+- Merged ingredient catalogue is cached and invalidated on ingredient writes.
+- Production build isolation uses `NEXT_DIST_DIR`; isolated build passed without changing `.next`.
+- Still open for Final QA: formulation-name lookup, reference-data duplication, FCP/TTI, bundle and solver memory measurement.

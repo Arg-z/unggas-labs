@@ -14,6 +14,7 @@ import {
 } from "@/features/feed-formulation/db";
 import { parseFormulationJson, serializeFormulation } from "@/lib/nutrition/interchange";
 import { Button, Card, Input, Select } from "@/components/ui";
+import { ConfirmDialog, PromptDialog } from "@/components/dialog";
 import type { Locale } from "@/lib/i18n";
 
 export function SavedFormulas({ locale }: { locale: Locale }) {
@@ -21,6 +22,8 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
   const [message, setMessage] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"updated" | "name">("updated");
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [pendingRename, setPendingRename] = useState<SavedFormulation | null>(null);
 
   async function refresh() {
     await initFeedStorage();
@@ -40,14 +43,14 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
   }, [items, query, sort]);
 
   async function remove(id: string) {
-    if (!window.confirm("Delete this saved formulation? Historical snapshots are kept.")) return;
+    setPendingDelete(null);
     await deleteSavedAsync(id);
     await refresh();
     setMessage("Formulation deleted. Formulation history was not deleted.");
   }
 
-  async function rename(item: SavedFormulation) {
-    const name = window.prompt("Formulation name", item.name);
+  async function rename(item: SavedFormulation, name: string) {
+    setPendingRename(null);
     if (!name) return;
     await renameFormulationAsync(item.id, name);
     await refresh();
@@ -116,15 +119,33 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
               <div className="ml-auto flex flex-wrap gap-1">
                 <Link className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm hover:bg-surface-2" href={`/feed-formulation/workspace?id=${item.id}`}>Open</Link>
                 <Link className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm hover:bg-surface-2" href={`/feed-formulation/history?formulation=${item.id}`}>Snapshots</Link>
-                <Button size="sm" variant="outline" onClick={() => void rename(item)}>Rename</Button>
+                <Button size="sm" variant="outline" onClick={() => setPendingRename(item)}>Rename</Button>
                 <Button size="sm" variant="outline" onClick={() => void duplicate(item.id)}><Copy className="h-3.5 w-3.5" /> Duplicate</Button>
                 <Button size="sm" variant="outline" onClick={() => exportOne(item)}><Download className="h-3.5 w-3.5" /> JSON</Button>
-                <Button size="sm" variant="ghost" onClick={() => void remove(item.id)}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+                <Button size="sm" variant="ghost" onClick={() => setPendingDelete(item.id)}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
               </div>
             </Card>
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete this saved formulation?"
+        description="The formulation is removed from the saved list. Historical snapshots are retained separately."
+        confirmLabel="Delete formulation"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void remove(pendingDelete); }}
+      />
+      <PromptDialog
+        key={pendingRename?.id ?? "rename-dialog"}
+        open={pendingRename !== null}
+        title="Rename formulation"
+        label="Formulation name"
+        initialValue={pendingRename?.name ?? ""}
+        confirmLabel="Rename"
+        onCancel={() => setPendingRename(null)}
+        onConfirm={(name) => { if (pendingRename) void rename(pendingRename, name); }}
+      />
       <p className="text-xs text-muted">Saved locally in this browser. {locale === "id" ? "Tidak ada data yang dikirim ke server." : "No data is sent to a server."} Export a backup before clearing browser data.</p>
     </div>
   );

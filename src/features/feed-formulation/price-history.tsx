@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Save, Trash2 } from "lucide-react";
 import {
   allIngredientsAsync,
@@ -17,13 +17,22 @@ import type { Ingredient } from "@/lib/nutrition/types";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 
 function TrendChart({ entry, prices }: { entry?: PriceEntry; prices: PriceEntry[] }) {
+  const [chartWidth, setChartWidth] = useState(640);
+  const chartRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = chartRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([observed]) => setChartWidth(Math.max(280, Math.floor(observed.contentRect.width))));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const points = trendPoints(entry, prices);
   if (!entry || points.length === 0) {
     return <p className="mt-4 text-sm text-muted">No price records in this range to chart.</p>;
   }
-  const width = 640;
-  const height = 220;
-  const pad = 44;
+  const width = chartWidth;
+  const height = chartWidth < 480 ? 200 : 220;
+  const pad = chartWidth < 480 ? 36 : 44;
   const values = points.map((point) => point.price);
   const min = Math.min(...values);
   const max = Math.max(...values);
@@ -37,7 +46,7 @@ function TrendChart({ entry, prices }: { entry?: PriceEntry; prices: PriceEntry[
   const last = points[points.length - 1];
 
   return (
-    <figure className="mt-4">
+    <figure ref={chartRef} className="mt-4">
       <figcaption id="price-trend-caption" className="text-sm font-medium">
         Trend · {entry.ingredientId} · {entry.currency}/{entry.unit}
       </figcaption>
@@ -51,17 +60,18 @@ function TrendChart({ entry, prices }: { entry?: PriceEntry; prices: PriceEntry[
         <desc>{points.map((point) => `${point.date}: ${point.price} ${entry.currency}/${entry.unit}`).join("; ")}</desc>
         <line x1={pad} y1={height - pad} x2={width - pad} y2={height - pad} stroke="currentColor" opacity="0.25" />
         <line x1={pad} y1={pad} x2={pad} y2={height - pad} stroke="currentColor" opacity="0.25" />
-        <text x={pad} y={y(max) - 6} fontSize="11" fill="currentColor" opacity="0.7">{max.toLocaleString("id-ID")}</text>
-        <text x={pad} y={y(min) + 14} fontSize="11" fill="currentColor" opacity="0.7">{min.toLocaleString("id-ID")}</text>
+        <text x={pad} y={y(max) - 6} fontSize="12" fill="currentColor" opacity="0.7">{max.toLocaleString("id-ID")}</text>
+        <text x={pad} y={y(min) + 14} fontSize="12" fill="currentColor" opacity="0.7">{min.toLocaleString("id-ID")}</text>
         <polyline fill="none" stroke="currentColor" strokeWidth="2" points={polyline} />
         {points.map((point, index) => (
           <circle key={`${point.date}-${index}`} cx={x(index)} cy={y(point.price)} r="3.5" fill="currentColor">
             <title>{`${point.date}: ${point.price.toLocaleString("id-ID")} ${entry.currency}/${entry.unit}`}</title>
           </circle>
         ))}
-        <text x={pad} y={height - 12} fontSize="11" fill="currentColor" opacity="0.7">{first.date}</text>
-        <text x={width - pad} y={height - 12} fontSize="11" fill="currentColor" opacity="0.7" textAnchor="end">{last.date}</text>
+        <text x={pad} y={height - 12} fontSize="12" fill="currentColor" opacity="0.7">{first.date}</text>
+        <text x={width - pad} y={height - 12} fontSize="12" fill="currentColor" opacity="0.7" textAnchor="end">{last.date}</text>
       </svg>
+      <p className="mt-2 text-xs text-muted">Latest {last.price.toLocaleString("id-ID")} {entry.currency}/{entry.unit}; range {min.toLocaleString("id-ID")}–{max.toLocaleString("id-ID")} over {points.length} record(s).</p>
       <ul className="sr-only">
         {points.map((point, index) => (
           <li key={`${point.date}-${index}`}>{point.date}: {point.price} {entry.currency} per {entry.unit}</li>

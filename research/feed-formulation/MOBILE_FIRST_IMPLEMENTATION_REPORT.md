@@ -24,10 +24,12 @@
 ## Responsive coverage by construction
 Fluid layouts target 320/360/390/430/768/1024/1280/1920px through wrapping, `min-w-0`-safe flex rows and local table scroll. No device-specific breakpoints were added.
 
+## Final pass
+- Accessible native `<dialog>` confirmations replace `confirm`/`prompt` for ingredient, profile and formulation deletion; rename uses a focus-managed dialog.
+- Mobile navigation has `aria-current`, 44px items and a viewport-constrained menu.
+- Price trend uses ResizeObserver, 12px labels, adaptive height and a visible textual summary.
+
 ## Deferred to Final QA
 - Real-device and viewport verification (emulation is not a device claim).
-- Accessible modal dialogs with focus trap/restore (native `confirm`/`prompt` remain).
-- Responsive price-trend chart sizing and label readability.
-- Mobile navigation menu and `aria-current` refinement.
 - Virtual-keyboard and safe-area checks on physical devices.
-- Chart textual alternatives.
+- Full keyboard/screen-reader audit.

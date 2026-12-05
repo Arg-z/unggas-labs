@@ -6,7 +6,7 @@ import type { CustomProfile } from "@/lib/nutrition/profiles";
 import { buildBackupIdMaps, remapBackup } from "@/lib/nutrition/backup-remap";
 
 const DB_NAME = "unggaslabs-feed";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const MIGRATION_KEY = "idb-migrated-v1";
 const LOCAL_SAVED = "ul-ff-saved";
 const LOCAL_CUSTOM = "ul-ff-custom-ingredients";
@@ -55,6 +55,7 @@ export interface StoredProfile {
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let ingredientCache: Ingredient[] | null = null;
 
 function openDb(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is unavailable."));
@@ -67,13 +68,25 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains("formulations")) db.createObjectStore("formulations", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("history")) db.createObjectStore("history", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("ingredients")) db.createObjectStore("ingredients", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("profiles")) db.createObjectStore("profiles", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("prices")) db.createObjectStore("prices", { keyPath: "id" });
-      if (!db.objectStoreNames.contains("preferences")) db.createObjectStore("preferences", { keyPath: "key" });
-      if (!db.objectStoreNames.contains("metadata")) db.createObjectStore("metadata", { keyPath: "key" });
+      const transaction = request.transaction;
+      if (!transaction) return;
+      const store = (name: string, keyPath = "id") =>
+        db.objectStoreNames.contains(name)
+          ? transaction.objectStore(name)
+          : db.createObjectStore(name, { keyPath });
+      const formulations = store("formulations");
+      const history = store("history");
+      const ingredients = store("ingredients");
+      const profiles = store("profiles");
+      const prices = store("prices");
+      store("preferences", "key");
+      store("metadata", "key");
+      if (!formulations.indexNames.contains("name")) formulations.createIndex("name", "name");
+      if (!history.indexNames.contains("formulationId")) history.createIndex("formulationId", "formulationId");
+      if (!ingredients.indexNames.contains("name")) ingredients.createIndex("name", "name.en");
+      if (!profiles.indexNames.contains("name")) profiles.createIndex("name", "name");
+      if (!prices.indexNames.contains("ingredientId")) prices.createIndex("ingredientId", "ingredientId");
+      if (!prices.indexNames.contains("date")) prices.createIndex("date", "date");
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -358,14 +371,21 @@ export async function saveCustomIngredientsAsync(ingredients: Ingredient[]): Pro
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Ingredient transaction failed."));
   });
+  ingredientCache = null;
 }
 
 export async function deleteCustomIngredientAsync(id: string): Promise<void> {
   await remove("ingredients", id);
+  ingredientCache = null;
 }
 
 export async function allIngredientsAsync(): Promise<Ingredient[]> {
-  return [...INGREDIENTS, ...(await loadCustomIngredientsAsync())];
+  if (!ingredientCache) ingredientCache = [...INGREDIENTS, ...(await loadCustomIngredientsAsync())];
+  return ingredientCache;
+}
+
+export function invalidateIngredientCache(): void {
+  ingredientCache = null;
 }
 
 export async function loadLastResultAsync(): Promise<SolveResult | null> {
@@ -435,7 +455,10 @@ export async function deletePriceAsync(id: string): Promise<void> {
 }
 
 export async function loadPricesForIngredientAsync(ingredientId: string): Promise<PriceEntry[]> {
-  return (await loadPricesAsync()).filter((entry) => entry.ingredientId === ingredientId);
+  const db = await openDb();
+  const tx = db.transaction("prices", "readonly");
+  const entries = await requestToPromise(tx.objectStore("prices").index("ingredientId").getAll(ingredientId) as unknown as IDBRequest<PriceEntry[]>);
+  return entries.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export interface BackupSnapshot {
@@ -574,6 +597,7 @@ export async function clearAllAsync(): Promise<void> {
   const stores = ["formulations", "history", "ingredients", "profiles", "prices", "preferences"];
   const tx = db.transaction(stores, "readwrite");
   for (const store of stores) tx.objectStore(store).clear();
+  ingredientCache = null;
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Clear transaction failed."));

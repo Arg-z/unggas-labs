@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
@@ -16,8 +17,13 @@ const NAV: { href: string; key: Parameters<typeof t>[1] }[] = [
   { href: "/about", key: "navAbout" },
 ];
 
+function isCurrent(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function SiteHeader({ locale }: { locale: Locale }) {
   const [dark, setDark] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the theme class applied before hydration
@@ -56,7 +62,8 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+              aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
+              className={`rounded-md px-3 py-2 text-sm transition-colors hover:bg-surface-2 hover:text-foreground ${isCurrent(pathname, item.href) ? "bg-surface-2 text-foreground" : "text-muted"}`}
             >
               {t(locale, item.key)}
             </Link>
@@ -81,15 +88,16 @@ export function SiteHeader({ locale }: { locale: Locale }) {
             {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
           <details className="relative md:hidden">
-            <summary className={buttonClass("outline", "sm", "cursor-pointer list-none")}>
+            <summary aria-label={t(locale, "menu")} className={buttonClass("outline", "sm", "cursor-pointer list-none")}>
               {t(locale, "menu")}
             </summary>
-            <div className="absolute right-0 mt-2 w-48 rounded-lg border border-line bg-surface p-1 shadow-lg">
+            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-lg border border-line bg-surface p-1 shadow-lg">
               {NAV.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-surface-2"
+                  aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
+                  className={`block min-h-11 rounded-md px-3 py-2 text-sm hover:bg-surface-2 ${isCurrent(pathname, item.href) ? "bg-surface-2 font-medium" : ""}`}
                 >
                   {t(locale, item.key)}
                 </Link>

@@ -9,12 +9,36 @@ import { clearLastResultAsync, initFeedStorage, loadCustomIngredientsAsync, save
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
 import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
 import { parseIngredientsJson, serializeIngredients } from "@/lib/nutrition/interchange";
+import { parseCsv } from "@/lib/nutrition/csv";
+import { normalizeSourceUrl } from "@/lib/nutrition/source-url";
+import { LEGACY_NUTRIENT_MAP } from "@/lib/nutrition/migration-v2";
 import { filterIngredients, type IngredientSort } from "@/features/feed-formulation/ingredient-filter";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
+import { ConfirmDialog } from "@/components/dialog";
 import type { Locale } from "@/lib/i18n";
 
 const CORE: NutrientId[] = ["me", "cp", "ca", "avP", "lys", "met", "mcy", "thr", "trp", "na", "cl"];
 const CATEGORIES: IngredientCategory[] = ["energy", "plant-protein", "animal-protein", "mineral", "additive"];
+const CANONICAL_DEFINITIONS = Object.fromEntries(CORE.map((nutrientId) => [nutrientId, LEGACY_NUTRIENT_MAP[nutrientId].id]));
+const CANONICAL_UNITS = Object.fromEntries(CORE.map((nutrientId) => [nutrientId, NUTRIENT_BY_ID[nutrientId].canonicalUnit]));
+const CANONICAL_BASES = Object.fromEntries(CORE.map((nutrientId) => [nutrientId, "as_fed" as const]));
+
+function withScientificMetadata(ingredient: Ingredient): Ingredient {
+  return {
+    ...ingredient,
+    official: false,
+    dataQuality: "user",
+    verificationStatus: "unverified",
+    scientific: {
+      ...ingredient.scientific,
+      licenseStatus: "LICENSE_UNRESOLVED",
+      sourceId: ingredient.scientific?.sourceId ?? "local-user",
+      nutrientDefinitionsV2: { ...CANONICAL_DEFINITIONS, ...ingredient.scientific?.nutrientDefinitionsV2 },
+      nutrientUnitsV2: { ...CANONICAL_UNITS, ...ingredient.scientific?.nutrientUnitsV2 },
+      nutrientBasesV2: { ...CANONICAL_BASES, ...ingredient.scientific?.nutrientBasesV2 },
+    },
+  };
+}
 
 function csvEscape(value: string | number): string {
   const text = String(value);
@@ -26,6 +50,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   const [message, setMessage] = useState("");
   const [draft, setDraft] = useState(() => customIngredientTemplate());
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Ingredient | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<IngredientCategory | "all">("all");
   const [status, setStatus] = useState<"all" | "verified" | "unverified">("all");
@@ -70,8 +95,16 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       setMessage("Inclusion limits must satisfy 0 ≤ minimum ≤ maximum ≤ 100.");
       return;
     }
+    let sourceUrl: string | undefined;
+    try {
+      sourceUrl = normalizeSourceUrl(draft.scientific?.sourceUrl);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Source URL is invalid.");
+      return;
+    }
+    const normalized = withScientificMetadata({ ...draft, scientific: { ...draft.scientific, sourceUrl } });
     if (editingId) {
-      const next = custom.map((item) => (item.id === editingId ? { ...draft, id: editingId, official: false } : item));
+      const next = custom.map((item) => (item.id === editingId ? { ...normalized, id: editingId } : item));
       await persist(next);
       setEditingId(null);
       setDraft(customIngredientTemplate());
@@ -82,7 +115,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       setMessage("Duplicate custom ingredient id.");
       return;
     }
-    await persist([...custom, { ...draft, official: false }]);
+    await persist([...custom, normalized]);
     setDraft(customIngredientTemplate());
     setMessage("Custom ingredient saved locally; the last solved result was invalidated.");
   }
@@ -152,33 +185,28 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       return;
     }
     const text = await file.text();
-    if (/<\s*(script|html|iframe|img|svg|object|embed)\b|on[a-z]+\s*=|javascript:|data:text\/html/i.test(text) || text.trimStart().startsWith("<")) {
-      setMessage("CSV contains markup or script content and was rejected.");
+    if (/^\s*<|<\s*(script|iframe|object|embed)\b|javascript:|data:text\/html/i.test(text)) {
+      setMessage("CSV contains an HTML document or script content and was rejected.");
       return;
     }
-    const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length < 2) {
-      setMessage("CSV has no data rows.");
+    let table;
+    try {
+      table = parseCsv(text, { maxRows: 2_001, maxColumns: 100, maxCellLength: 2_000 });
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "CSV could not be parsed.");
       return;
     }
-    if (lines.length - 1 > 2_000) {
-      setMessage("CSV has more than 2000 data rows and was rejected.");
-      return;
-    }
-    const header = lines[0].split(",").map((cell) => cell.replace(/^"|"$/g, "").trim());
-    if (new Set(header.filter(Boolean)).size !== header.filter(Boolean).length) {
-      setMessage("CSV has duplicate headers and was rejected.");
-      return;
-    }
+    const header = table.header;
     const required = ["name_en", "price_per_kg"];
     if (!required.every((key) => header.includes(key))) {
       setMessage("CSV must include name_en and price_per_kg headers.");
       return;
     }
+    const allowed = new Set(["id", "name_en", "name_id", "category", "price_per_kg", "source", "data_quality", "verification", ...CORE]);
+    const unknown = header.filter((key) => !allowed.has(key));
     const added: Ingredient[] = [];
     let rejected = 0;
-    for (const line of lines.slice(1)) {
-      const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map((cell) => cell.replace(/,$/, "").replace(/^"|"$/g, "").replaceAll('""', '"')) ?? [];
+    for (const cells of table.rows) {
       const record = Object.fromEntries(header.map((key, index) => [key, cells[index] ?? ""]));
       const price = Number(record.price_per_kg);
       if (!record.name_en?.trim() || /^[=+\-@\t\r]/.test(record.name_en.trim()) || !Number.isFinite(price) || price < 0) {
@@ -212,11 +240,12 @@ export function IngredientManager({ locale }: { locale: Locale }) {
         category: CATEGORIES.includes(record.category as IngredientCategory) ? (record.category as IngredientCategory) : "energy",
         pricePerKg: price,
         nutrients,
+        sourceRef: record.source || "local-user",
         sourceDetail: "Imported from user CSV.",
       });
     }
     await persist([...custom, ...added]);
-    setMessage(`Imported ${added.length} ingredient(s); rejected ${rejected} row(s).`);
+    setMessage(`Imported ${added.length} ingredient(s); rejected ${rejected} row(s).${unknown.length ? ` Ignored unsupported columns: ${unknown.join(", ")}.` : ""}`);
   }
 
   return (
@@ -250,6 +279,16 @@ export function IngredientManager({ locale }: { locale: Locale }) {
           <Field label="Min inclusion %" htmlFor="ci-min"><Input id="ci-min" type="number" min={0} max={100} step="any" value={draft.minInclusionPct} onChange={(event) => setDraft({ ...draft, minInclusionPct: Number(event.target.value) })} /></Field>
           <Field label="Max inclusion %" htmlFor="ci-max"><Input id="ci-max" type="number" min={0} max={100} step="any" value={draft.maxInclusionPct} onChange={(event) => setDraft({ ...draft, maxInclusionPct: Number(event.target.value) })} /></Field>
           <Field label="Source reference" htmlFor="ci-source"><Input id="ci-source" value={draft.sourceRef} onChange={(event) => setDraft({ ...draft, sourceRef: event.target.value })} /></Field>
+          <div className="sm:col-span-2 lg:col-span-3">
+            <details className="rounded-md border border-line p-3">
+              <summary className="cursor-pointer text-sm font-medium">Scientific metadata (optional)</summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Source URL (https)" htmlFor="ci-source-url" hint="http/https only; credentials and other protocols are rejected."><Input id="ci-source-url" type="url" inputMode="url" value={draft.scientific?.sourceUrl ?? ""} onChange={(event) => setDraft({ ...draft, scientific: { ...draft.scientific, sourceUrl: event.target.value } })} /></Field>
+                <Field label="Analytical method" htmlFor="ci-method"><Input id="ci-method" value={draft.scientific?.analyticalMethod ?? ""} onChange={(event) => setDraft({ ...draft, scientific: { ...draft.scientific, analyticalMethod: event.target.value } })} /></Field>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-muted">Custom nutrients are stored as unverified, as-fed user data with canonical definitions (ME, CP, fat, CF, Ca, total/available P, Na, Cl and total amino acids). The other 95 registry definitions are registry-only and cannot be used as solver variables. Verification and licence status remain unverified/unresolved.</p>
+            </details>
+          </div>
           {CORE.map((nutrientId) => {
             const nutrient = NUTRIENT_BY_ID[nutrientId];
             return (
@@ -299,7 +338,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
                   <td className="p-2 font-mono text-xs">{ingredient.minInclusionPct}–{ingredient.maxInclusionPct}%</td>
                   <td className="p-2 text-xs text-muted">{ingredient.official ? ingredient.sourceRef : "local-user"}</td>
                   <td className="p-2 text-xs text-muted"><span className="block">{ingredient.verificationStatus}</span><span className="block">{ingredient.scientific?.licenseStatus ?? "LICENSE_UNRESOLVED"}</span></td>
-                  <td className="p-2">{!ingredient.official ? <div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => edit(ingredient)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => void persist(custom.filter((item) => item.id !== ingredient.id))}><Trash2 className="h-3.5 w-3.5" /> Delete</Button></div> : <span className="text-xs text-muted">read-only</span>}</td>
+                  <td className="p-2">{!ingredient.official ? <div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" onClick={() => edit(ingredient)}>Edit</Button><Button size="sm" variant="ghost" onClick={() => setPendingDelete(ingredient)}><Trash2 className="h-3.5 w-3.5" /> Delete</Button></div> : <span className="text-xs text-muted">read-only</span>}</td>
                 </tr>
               ))}
               {filtered.length === 0 ? <tr><td colSpan={7} className="p-4 text-center text-sm text-muted">No ingredients match these filters.</td></tr> : null}
@@ -307,6 +346,18 @@ export function IngredientManager({ locale }: { locale: Locale }) {
           </table>
         </div>
       </Card>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete custom ingredient?"
+        description={pendingDelete ? `${pendingDelete.name.en} will be removed from this browser. Saved formulations and historical snapshots keep their own copies.` : ""}
+        confirmLabel="Delete ingredient"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target) void persist(custom.filter((item) => item.id !== target.id));
+        }}
+      />
     </div>
   );
 }

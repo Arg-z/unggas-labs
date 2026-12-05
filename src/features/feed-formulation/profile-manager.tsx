@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, Plus, Save, Search, Trash2, Upload } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 import { Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
+import { ConfirmDialog } from "@/components/dialog";
 import { REQUIREMENT_PROFILES } from "@/data/feed/requirements";
 import {
   emptyConstraint,
@@ -17,6 +18,7 @@ import {
   serializeProfile,
   validateCustomProfile,
   type CustomProfile,
+  withProfileRevision,
 } from "@/lib/nutrition/profiles";
 import { getNutrientV2 } from "@/lib/nutrition/registry-v2";
 import { initFeedStorage, loadCustomProfilesAsync, saveCustomProfileAsync, deleteCustomProfileAsync } from "@/features/feed-formulation/db";
@@ -115,15 +117,12 @@ export function ProfileManager({ mode, profileId, locale }: { mode: "list" | "ed
       return;
     }
     const existing = profiles.find((item) => item.id === profile.id);
-    const record: CustomProfile = {
+    const record: CustomProfile = withProfileRevision(existing, {
       ...profile,
-      version: existing ? existing.version + 1 : profile.version,
-      createdAt: existing?.createdAt ?? profile.createdAt,
-      updatedAt: new Date().toISOString(),
       verificationStatus: "USER_PROVIDED",
       licenseStatus: "LICENSE_UNRESOLVED",
       productionEligible: false,
-    };
+    });
     await saveCustomProfileAsync(record);
     setProfile(record);
     setDirty(false);
@@ -227,8 +226,7 @@ export function ProfileManager({ mode, profileId, locale }: { mode: "list" | "ed
         <Button variant="outline" onClick={() => downloadJson(profile)}><Download className="h-4 w-4" /> Export JSON</Button>
         <Link className="inline-flex h-10 items-center rounded-md border border-line px-4 text-sm" href="/feed-formulation/nutrient-profiles">Back</Link>
         {profileId && profileId !== "new" ? (
-          confirmDelete ? <Button variant="outline" onClick={() => void remove()}><Trash2 className="h-4 w-4" /> Confirm delete</Button>
-            : <Button variant="ghost" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</Button>
+          <Button variant="ghost" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /> Delete</Button>
         ) : null}
       </div>
 
@@ -310,6 +308,14 @@ export function ProfileManager({ mode, profileId, locale }: { mode: "list" | "ed
         {validation.errors.length > 0 ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-red-600" aria-label="Profile validation errors">{validation.errors.map((error) => <li key={error}>{error}</li>)}</ul> : null}
         {validation.warnings.length > 0 ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-amber-700" aria-label="Profile validation warnings">{validation.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}
       </Card>
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this nutrient profile?"
+        description="The profile will be removed. Saved formulations keep their immutable profile snapshot and historical constraints."
+        confirmLabel="Delete profile"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => { setConfirmDelete(false); void remove(); }}
+      />
     </div>
   );
 }

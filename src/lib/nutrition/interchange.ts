@@ -2,6 +2,7 @@ import type { FormulationInput, Ingredient, NutrientId, SolveResult } from "@/li
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import type { SavedFormulation } from "@/features/feed-formulation/db";
 import type { CustomProfile } from "@/lib/nutrition/profiles";
+import { normalizeSourceUrl } from "./source-url";
 
 export const INGREDIENT_SCHEMA_VERSION = "unggaslabs.ingredient/1.0.0" as const;
 export const FORMULATION_SCHEMA_VERSION = "unggaslabs.formulation/1.0.0" as const;
@@ -73,6 +74,7 @@ function normalizedIngredient(raw: unknown): Ingredient {
           ...scientific,
           licenseStatus: "LICENSE_UNRESOLVED",
           sourceId: scientific.sourceId ?? "imported-user-data",
+          sourceUrl: normalizeSourceUrl(scientific.sourceUrl),
         }
       : { licenseStatus: "LICENSE_UNRESOLVED" },
   };

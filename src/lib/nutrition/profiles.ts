@@ -2,6 +2,7 @@ import type { FormulationInput, NutrientConstraint, NutrientId, RequirementProfi
 import { NUTRIENT_BY_ID } from "./nutrients";
 import { getNutrientV2, NUTRIENT_REGISTRY_V2, type NutrientIdV2 } from "./registry-v2";
 import { LEGACY_NUTRIENT_MAP } from "./migration-v2";
+import { normalizeSourceUrl } from "./source-url";
 
 export const PROFILE_SCHEMA_VERSION = "1.0.0" as const;
 export const PROFILE_REGISTRY_VERSION = "2.0.0" as const;
@@ -32,6 +33,14 @@ export interface CustomProfileSource {
   limitations: string;
 }
 
+export interface ProfileRevision {
+  version: number;
+  updatedAt: string;
+  constraints: CustomProfileConstraint[];
+  source: CustomProfileSource;
+  notes: string;
+}
+
 export interface CustomProfile {
   schemaVersion: typeof PROFILE_SCHEMA_VERSION;
   registryVersion: typeof PROFILE_REGISTRY_VERSION;
@@ -55,6 +64,7 @@ export interface CustomProfile {
   licenseStatus: "LICENSE_UNRESOLVED";
   productionEligible: false;
   constraints: CustomProfileConstraint[];
+  revisions?: ProfileRevision[];
 }
 
 export interface ProfileValidation {
@@ -130,6 +140,30 @@ export function emptyConstraint(nutrientIdV2: NutrientIdV2, index: number): Cust
   };
 }
 
+/**
+ * Keeps a bounded immutable revision trail inside the profile record. The
+ * profile keeps a stable identity; historical formulations keep their own
+ * snapshots and are never rewritten by an edit.
+ */
+export function withProfileRevision(existing: CustomProfile | undefined, next: CustomProfile, maxRevisions = 20): CustomProfile {
+  const now = new Date().toISOString();
+  if (!existing) return { ...next, updatedAt: now };
+  const snapshot: ProfileRevision = {
+    version: existing.version,
+    updatedAt: existing.updatedAt,
+    constraints: structuredClone(existing.constraints),
+    source: { ...existing.source },
+    notes: existing.notes,
+  };
+  return {
+    ...next,
+    version: existing.version + 1,
+    createdAt: existing.createdAt,
+    updatedAt: now,
+    revisions: [...(existing.revisions ?? []), snapshot].slice(-maxRevisions),
+  };
+}
+
 export function validateCustomProfile(profile: CustomProfile): ProfileValidation {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -173,7 +207,12 @@ export function validateCustomProfile(profile: CustomProfile): ProfileValidation
     if (constraint.min === null && constraint.max === null && constraint.target === null) errors.push(`${label}: at least one of minimum, maximum or target is required.`);
     if (constraint.sourceRef.trim() === "") warnings.push(`${label}: no source reference recorded.`);
   }
-  if (!profile.source.name.trim()) warnings.push("Profile source name is not recorded.");
+  if (profile.source.name.trim() === "") warnings.push("Profile source name is not recorded.");
+  try {
+    normalizeSourceUrl(profile.source.url);
+  } catch (error) {
+    errors.push(error instanceof Error ? error.message : "Profile source URL is invalid.");
+  }
   return { errors, warnings, valid: errors.length === 0 };
 }
 
@@ -291,6 +330,9 @@ export function parseProfileJson(text: string): CustomProfile {
     verificationStatus: "USER_PROVIDED",
     licenseStatus: "LICENSE_UNRESOLVED",
     productionEligible: false,
+    revisions: Array.isArray(record.revisions)
+      ? (record.revisions as unknown[]).filter((item) => item && typeof item === "object").slice(-20) as ProfileRevision[]
+      : undefined,
     constraints: record.constraints.slice(0, 200).map((item, index) => {
       const constraint = (item ?? {}) as Record<string, unknown>;
       const nutrientIdV2 = typeof constraint.nutrientIdV2 === "string" ? constraint.nutrientIdV2 : "";
@@ -318,7 +360,7 @@ export function parseProfileJson(text: string): CustomProfile {
       name: String(source.name ?? ""),
       author: String(source.author ?? ""),
       year: String(source.year ?? ""),
-      url: String(source.url ?? ""),
+      url: normalizeSourceUrl(source.url) ?? "",
       doi: String(source.doi ?? ""),
       table: String(source.table ?? ""),
       limitations: String(source.limitations ?? ""),

@@ -25,3 +25,13 @@
 ## Status
 - Code completion: **PARTIAL_CODE_COMPLETION**. Feature freeze not yet declared.
 - Production deployment: not performed. Scientific eligibility: 0 ingredients / 0 reference profiles.
+
+## Final source-completion pass
+- Central source-URL validation (http/https, no credentials/control characters) and RFC 4180 CSV parsing with BOM, quoted fields, embedded newlines and structural limits.
+- XLSX preflight now rejects ZIP64, encrypted, multi-disk, duplicate, traversal and unsupported-compression archives; 2 MB compressed / 20 MB declared-expanded / 200:1 limits remain.
+- Custom ingredients expose scientific metadata (source URL, analytical method, canonical definitions); unsupported definitions cannot be selected.
+- Profile revision trail retained (bounded, immutable snapshots); historical formulations keep their own snapshots.
+- Accessible native `<dialog>` confirmations for ingredient, profile and formulation deletion; accessible rename dialog.
+- Mobile navigation uses `aria-current`, touch-sized items and constrained menu width; price chart uses ResizeObserver, readable labels and a textual summary.
+- IndexedDB v3 adds name/ingredient/date indexes; price lookups use the index; catalogue cache invalidates on ingredient writes.
+- Production build isolation via `NEXT_DIST_DIR`; test builds use `.next-dev`.

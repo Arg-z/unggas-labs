@@ -29,6 +29,7 @@ const securityHeaders = [
 
 const config: NextConfig = {
   output: "standalone",
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   poweredByHeader: false,
   ...(e2eFixtures
     ? {}

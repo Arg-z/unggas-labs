@@ -32,5 +32,7 @@ Deferred verification only. These items are **not** claimed as passed.
 ## Performance and security
 - [ ] Lighthouse, bundle analysis, memory profiling, worker/solver scalability.
 - [ ] Database index migration and query benchmarks.
-- [ ] Security audit, dependency audit, import resource limits, URL allowlisting.
+- [ ] Security audit and dependency audit.
+- [ ] Verify XLSX actual decompression bound; current implementation restricts via metadata, size, ratio, entry, ZIP64/encryption and parser caps.
+- [ ] Verify source-URL validation across all editors/imports.
 - [ ] Production build guard, synthetic fixture exclusion, isolated runtime smoke, rollback procedure.

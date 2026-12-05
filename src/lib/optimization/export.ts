@@ -30,15 +30,30 @@ function assertZipBudget(buffer: ArrayBuffer): void {
   const directoryOffset = view.getUint32(eocd + 16, true);
   if (entries > 32) throw new Error("Archive has too many entries.");
   if (directoryOffset + directorySize > bytes.length) throw new Error("Archive directory is invalid.");
+  if (view.getUint16(eocd + 4, true) !== 0 || view.getUint16(eocd + 6, true) !== 0 || entries === 0xffff || directorySize === 0xffffffff || directoryOffset === 0xffffffff) {
+    throw new Error("Multi-disk and ZIP64 archives are not supported.");
+  }
   let offset = directoryOffset;
   let expanded = 0;
+  const names = new Set<string>();
   for (let index = 0; index < entries; index += 1) {
     if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new Error("Archive directory is malformed.");
+    const flags = view.getUint16(offset + 8, true);
+    const method = view.getUint16(offset + 10, true);
     const compressed = view.getUint32(offset + 20, true);
     const uncompressed = view.getUint32(offset + 24, true);
     const nameLength = view.getUint16(offset + 28, true);
     const extraLength = view.getUint16(offset + 30, true);
     const commentLength = view.getUint16(offset + 32, true);
+    const localOffset = view.getUint32(offset + 42, true);
+    if (flags & 0x1) throw new Error("Encrypted XLSX archives are not supported.");
+    if (method !== 0 && method !== 8) throw new Error("Unsupported XLSX compression method.");
+    if (compressed === 0xffffffff || uncompressed === 0xffffffff || localOffset === 0xffffffff) throw new Error("ZIP64 archives are not supported.");
+    if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("Archive entry header is invalid.");
+    const entryName = new TextDecoder().decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+    if (!entryName || entryName.includes("\\") || entryName.split("/").includes("..") || entryName.startsWith("/")) throw new Error("Archive contains an unsafe entry path.");
+    if (names.has(entryName)) throw new Error("Archive contains duplicate entries.");
+    names.add(entryName);
     expanded += uncompressed;
     if (uncompressed > 8_000_000 || expanded > 20_000_000) throw new Error("Archive expands beyond the 20 MB import limit.");
     if (compressed > 0 && uncompressed / compressed > 200) throw new Error("Archive compression ratio is unsafe.");

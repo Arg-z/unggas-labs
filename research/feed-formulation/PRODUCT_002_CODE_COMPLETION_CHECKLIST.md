@@ -1,7 +1,7 @@
 # Product 002 — Code Completion Checklist
 
 Baseline `main`: `185f8aa`. Branch: `mission-002d-backup-d3`.
-Latest source commit at checklist time: `309fe50`. Status: **PARTIAL_CODE_COMPLETION**.
+Latest source commit at final completion pass: see Git history after `a46dc09`. Status: **CODE_COMPLETE_PENDING_FINAL_QA** (limitations disclosed below).
 
 Legend: **DONE** = implemented; **VERIFIED** = focused automated check executed; **PARTIAL** = implemented with a documented limitation; **DEFERRED** = Final QA.
 
@@ -71,11 +71,18 @@ Legend: **DONE** = implemented; **VERIFIED** = focused automated check executed;
 - Production-eligible ingredients: **0**. Production-eligible reference profiles: **0**.
 - No scientific data was fabricated and the production gate was not relaxed.
 
-## Remaining implementation before feature freeze
-1. Replace native confirm/prompt dialogs with accessible dialog focus management.
-2. Responsive chart sizing with readable labels.
-3. Full scientific-metadata editor for custom ingredients.
-4. Explicit URL allowlist for imported source links.
-5. IndexedDB indexes for name/ingredient/date queries.
-6. RFC-4180 CSV parser and reported ignored-column warnings.
-7. Profile revision retention (beyond current version counter).
+## Completed in the final pass
+1. Accessible native `<dialog>` confirmations and rename prompt with focus restore.
+2. Responsive price chart with ResizeObserver and textual summary.
+3. Custom-ingredient scientific metadata: source URL, analytical method, canonical definitions, explicit unsupported-definition note.
+4. Central source-URL validation (http/https, no credentials/control characters).
+5. IndexedDB v3 indexes (formulation name, history formulationId, ingredient name, price ingredientId/date) and indexed price lookup.
+6. RFC-4180 CSV parser with BOM, quotes, embedded newlines, structural limits and ignored-column warnings.
+7. Profile revision retention with bounded immutable snapshots.
+8. Production artifact isolation via `NEXT_DIST_DIR`; test builds use `.next-dev`.
+
+## Remaining limitations (not missing source code)
+- XLSX actual pre-inflation decompression is not bounded client-side; metadata preflight plus 2 MB/20 MB/200:1/entry/ZIP64/encryption checks and parser caps restrict the path. Documented for Final QA.
+- 95 registry-only nutrient definitions are not solver variables; 21 canonical definitions are supported.
+- Full viewport, real-device, accessibility, cross-browser, mathematical validation and performance benchmarks remain Final QA.
+- Production recovery is documented but not executed without owner authorization.
