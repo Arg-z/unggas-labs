@@ -6,6 +6,10 @@ import { LEGACY_NUTRIENT_MAP } from "@/lib/nutrition/migration-v2";
 import { getNutrientV2 } from "@/lib/nutrition/registry-v2";
 
 const MAX_IMPORT_BYTES = 2_000_000;
+const MAX_SHEETS = 5;
+const MAX_ROWS = 2_000;
+const MAX_COLS = 100;
+const MAX_CELL_TEXT = 2_000;
 const CORE: NutrientId[] = ["me", "cp", "ca", "avP", "lys", "met", "mcy", "thr", "trp", "na", "cl"];
 
 export interface ScientificExportRow {
@@ -239,12 +243,17 @@ export async function parseIngredientXlsx(file: File): Promise<{ ingredients: In
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());
+  if (workbook.worksheets.length > MAX_SHEETS) throw new Error(`Workbook has more than ${MAX_SHEETS} worksheets.`);
   const sheet = workbook.getWorksheet("Ingredients") ?? workbook.worksheets[0];
   if (!sheet) throw new Error("Workbook has no worksheet.");
+  if (sheet.rowCount > MAX_ROWS) throw new Error(`Worksheet has more than ${MAX_ROWS} rows.`);
+  if (sheet.columnCount > MAX_COLS) throw new Error(`Worksheet has more than ${MAX_COLS} columns.`);
   const header: string[] = [];
   sheet.getRow(1).eachCell((cell, column) => {
     header[column - 1] = String(cell.value ?? "").trim();
   });
+  const filledHeader = header.filter(Boolean);
+  if (new Set(filledHeader).size !== filledHeader.length) throw new Error("Workbook has duplicate headers.");
   if (!header.includes("name_en") || !header.includes("price_per_kg")) {
     throw new Error("Workbook must contain name_en and price_per_kg headers.");
   }
@@ -258,8 +267,17 @@ export async function parseIngredientXlsx(file: File): Promise<{ ingredients: In
         record.__formula = "1";
         return;
       }
-      record[header[column - 1]] = String(cell.value ?? "").trim();
+      const text = String(cell.value ?? "").trim();
+      if (text.length > MAX_CELL_TEXT) {
+        record.__oversized = "1";
+        return;
+      }
+      record[header[column - 1]] = text;
     });
+    if (record.__oversized) {
+      rejected += 1;
+      return;
+    }
     if (record.__formula) {
       rejected += 1;
       return;

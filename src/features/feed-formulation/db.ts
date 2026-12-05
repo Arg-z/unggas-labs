@@ -2,6 +2,7 @@ import type { FormulationInput, Ingredient, SolveResult } from "@/lib/nutrition/
 import { INGREDIENTS } from "@/data/feed/ingredients";
 import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
 import type { CustomProfile } from "@/lib/nutrition/profiles";
+import { buildBackupIdMaps, remapBackup } from "@/lib/nutrition/backup-remap";
 
 const DB_NAME = "unggaslabs-feed";
 const DB_VERSION = 2;
@@ -362,13 +363,17 @@ export async function loadBackupAsync(): Promise<BackupSnapshot> {
   };
 }
 
-/** Transactional restore. Merge skips conflicting formulation IDs; other conflicts are remapped. */
+/** Transactional restore. Merge skips conflicting formulations; other conflicts are remapped with reference updates. */
 export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "replace"): Promise<{ formulations: number; ingredients: number; profiles: number; prices: number }> {
-  const existingFormulations = new Set((await loadSavedAsync()).map((item) => item.id));
-  const existingIngredients = new Set((await loadCustomIngredientsAsync()).map((item) => item.id));
-  const existingProfiles = new Set((await loadCustomProfilesAsync()).map((item) => item.id));
-  const existingPrices = new Set((await loadPricesAsync()).map((item) => item.id));
+  const existing = {
+    formulations: new Set((await loadSavedAsync()).map((item) => item.id)),
+    ingredients: new Set((await loadCustomIngredientsAsync()).map((item) => item.id)),
+    profiles: new Set((await loadCustomProfilesAsync()).map((item) => item.id)),
+    prices: new Set((await loadPricesAsync()).map((item) => item.id)),
+  };
   const existingHistory = new Set((await loadHistoryAsync()).map((item) => item.id));
+  const maps = buildBackupIdMaps(data, existing, mode, Date.now().toString(36));
+  const remapped = remapBackup(data, maps);
   const db = await openDb();
   const tx = db.transaction(["formulations", "history", "ingredients", "profiles", "prices"], "readwrite");
   const stores = {
@@ -382,28 +387,24 @@ export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "
     for (const store of Object.values(stores)) store.clear();
   }
   const used = { formulations: 0, ingredients: 0, profiles: 0, prices: 0 };
-  for (const record of data.formulations) {
-    if (mode === "merge" && existingFormulations.has(record.id)) continue;
+  for (const record of remapped.formulations) {
     stores.formulations.put(record);
     used.formulations += 1;
   }
-  for (const record of data.history) {
+  for (const record of remapped.history) {
     const id = mode === "merge" && existingHistory.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
     stores.history.put({ ...record, id });
   }
-  for (const record of data.ingredients) {
-    const id = mode === "merge" && existingIngredients.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
-    stores.ingredients.put({ ...record, id, official: false, verificationStatus: "unverified" });
+  for (const record of remapped.ingredients) {
+    stores.ingredients.put({ ...record, official: false, verificationStatus: "unverified" });
     used.ingredients += 1;
   }
-  for (const record of data.profiles) {
-    const id = mode === "merge" && existingProfiles.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
-    stores.profiles.put({ ...record, id, verificationStatus: "USER_PROVIDED", licenseStatus: "LICENSE_UNRESOLVED", productionEligible: false });
+  for (const record of remapped.profiles) {
+    stores.profiles.put({ ...record, verificationStatus: "USER_PROVIDED", licenseStatus: "LICENSE_UNRESOLVED", productionEligible: false });
     used.profiles += 1;
   }
-  for (const record of data.prices) {
-    const id = mode === "merge" && existingPrices.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
-    stores.prices.put({ ...record, id });
+  for (const record of remapped.prices) {
+    stores.prices.put(record);
     used.prices += 1;
   }
   await new Promise<void>((resolve, reject) => {

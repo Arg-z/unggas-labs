@@ -11,8 +11,9 @@ import { canonicalToDisplay, displayToCanonical, formatMoney, formatNumber } fro
 import { REQUIREMENT_PROFILES, profilesForSpecies, SPECIES_OPTIONS } from "@/data/feed/requirements";
 import { createDefaultInput, applyProfile } from "@/features/feed-formulation/defaults";
 import { profileFromInput } from "@/features/feed-formulation/storage";
-import { allIngredientsAsync, getHistoryAsync, initFeedStorage, loadCustomProfilesAsync, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
+import { allIngredientsAsync, getHistoryAsync, initFeedStorage, loadCustomProfilesAsync, loadPricesAsync, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
 import { profileToFormulationInput, toRequirementProfile, type CustomProfile } from "@/lib/nutrition/profiles";
+import { applyHistoricalPrice } from "@/lib/nutrition/price-application";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
 import { buildPdf, buildXlsx, downloadBytes } from "@/lib/optimization/export";
@@ -53,6 +54,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   const [catalogue, setCatalogue] = useState<Ingredient[]>([]);
   const [customProfiles, setCustomProfiles] = useState<CustomProfile[]>([]);
   const [toast, setToast] = useState("");
+  const [priceNotice, setPriceNotice] = useState("");
   const [nutrientQuery, setNutrientQuery] = useState("");
   const [showAllNutrients, setShowAllNutrients] = useState(false);
   const optimizer = useOptimizer();
@@ -79,6 +81,23 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
       if (historyId) {
         const snapshot = await getHistoryAsync(historyId);
         if (snapshot) setInput(JSON.parse(JSON.stringify(snapshot.snapshot.input)));
+      }
+      const applyPriceId = new URLSearchParams(window.location.search).get("applyPrice");
+      if (applyPriceId) {
+        const price = (await loadPricesAsync()).find((item) => item.id === applyPriceId);
+        if (!price) {
+          setPriceNotice("The selected historical price no longer exists.");
+        } else {
+          const ingredient = loaded.find((item) => item.id === price.ingredientId);
+          try {
+            setInput((current) => applyHistoricalPrice(current, price, ingredient));
+            setPriceNotice(
+              `Applied ${price.currency} ${formatNumber(price.price, 0)}/${price.unit} from ${price.source || "user"} (effective ${price.date.slice(0, 10)}) to ${ingredient?.name.en ?? price.ingredientId}. Recalculate to refresh the result.`,
+            );
+          } catch (error) {
+            setPriceNotice(error instanceof Error ? error.message : "The historical price could not be applied.");
+          }
+        }
       }
     })();
   }, []);
@@ -191,6 +210,12 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-8">
+      {priceNotice ? (
+        <Card className="border-accent/40 p-4 text-sm" role="status">
+          {priceNotice}{" "}
+          <Link className="text-accent underline" href="/feed-formulation/price-history">Back to price history</Link>
+        </Card>
+      ) : null}
       <Card className="p-5">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Field label="Formulation name" htmlFor="ff-name">

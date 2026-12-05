@@ -116,12 +116,24 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       return;
     }
     const text = await file.text();
+    if (/<\s*script|javascript:/i.test(text)) {
+      setMessage("CSV contains script content and was rejected.");
+      return;
+    }
     const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
     if (lines.length < 2) {
       setMessage("CSV has no data rows.");
       return;
     }
+    if (lines.length - 1 > 2_000) {
+      setMessage("CSV has more than 2000 data rows and was rejected.");
+      return;
+    }
     const header = lines[0].split(",").map((cell) => cell.replace(/^"|"$/g, "").trim());
+    if (new Set(header.filter(Boolean)).size !== header.filter(Boolean).length) {
+      setMessage("CSV has duplicate headers and was rejected.");
+      return;
+    }
     const required = ["name_en", "price_per_kg"];
     if (!required.every((key) => header.includes(key))) {
       setMessage("CSV must include name_en and price_per_kg headers.");
@@ -133,20 +145,29 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map((cell) => cell.replace(/,$/, "").replace(/^"|"$/g, "").replaceAll('""', '"')) ?? [];
       const record = Object.fromEntries(header.map((key, index) => [key, cells[index] ?? ""]));
       const price = Number(record.price_per_kg);
-      if (!record.name_en?.trim() || !Number.isFinite(price) || price < 0) {
+      if (!record.name_en?.trim() || /^[=+@]/.test(record.name_en.trim()) || !Number.isFinite(price) || price < 0) {
         rejected += 1;
         continue;
       }
       const template = customIngredientTemplate();
       const nutrients: Ingredient["nutrients"] = {};
+      let invalidNutrient = false;
       for (const nutrientId of CORE) {
         const value = record[nutrientId]?.trim();
         if (!value) {
           nutrients[nutrientId] = null;
         } else {
           const parsed = Number(value);
-          nutrients[nutrientId] = Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+          if (!Number.isFinite(parsed) || parsed < 0) {
+            invalidNutrient = true;
+            break;
+          }
+          nutrients[nutrientId] = parsed;
         }
+      }
+      if (invalidNutrient) {
+        rejected += 1;
+        continue;
       }
       added.push({
         ...template,

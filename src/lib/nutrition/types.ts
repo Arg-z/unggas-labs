@@ -152,6 +152,11 @@ export interface IngredientSelection {
   /** Fixed inclusion percentage. When set, min and max are forced to this value. */
   fixedPct?: number | null;
   stockKg?: number | null;
+  /** Provenance of an applied historical planning price. */
+  priceSource?: string;
+  priceEffectiveDate?: string;
+  priceCurrency?: "IDR";
+  priceUnit?: "kg";
 }
 
 export interface ConstraintSetting {
