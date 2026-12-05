@@ -1,0 +1,124 @@
+{
+  "generated_at": "2026-12-05",
+  "api_keys_exposed": false,
+  "entries": [
+    {
+      "time": "2026-12-05",
+      "action": "Tavily search",
+      "endpoint": "https://api.tavily.com/search",
+      "http_status": 401,
+      "result": "failed — invalid/unauthorized key",
+      "key_exposed": false
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Firecrawl search (primary key)",
+      "endpoint": "https://api.firecrawl.dev/v2/search",
+      "http_status": 402,
+      "result": "failed — payment/credit required",
+      "key_exposed": false
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Firecrawl search (backup key 2)",
+      "endpoint": "https://api.firecrawl.dev/v2/search",
+      "http_status": 402,
+      "result": "failed — payment/credit required",
+      "key_exposed": false
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Firecrawl search (backup key 3)",
+      "endpoint": "https://api.firecrawl.dev/v2/search",
+      "http_status": 200,
+      "result": "success",
+      "key_exposed": false
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Aviagen Ross 308 2022",
+      "url": "https://aviagen.com/assets/Tech_Center/Ross_Broiler/Ross-BroilerNutritionSpecifications2022-EN.pdf",
+      "http_status": 200,
+      "bytes_markdown": 55004,
+      "result": "extracted energy, CP, Ca, avP, Na, Cl and digestible AA tables"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables maize",
+      "url": "https://www.feedtables.com/content/maize",
+      "http_status": 200,
+      "bytes_markdown": 50671,
+      "result": "extracted as-fed rows"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables soybean meal",
+      "url": "https://www.feedtables.com/content/soybean-meal-oil-5-48-protein-oil",
+      "http_status": 200,
+      "bytes_markdown": 55489,
+      "result": "extracted as-fed rows"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables limestone",
+      "url": "https://www.feedtables.com/content/limestone",
+      "http_status": 200,
+      "bytes_markdown": 39221,
+      "result": "extracted Ca/P/avP/AMEn rows"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables DCP",
+      "url": "https://www.feedtables.com/content/dicalcium-phosphate-dihydrate",
+      "http_status": 200,
+      "bytes_markdown": 40778,
+      "result": "extracted Ca/P/avP/Na/AMEn rows"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables soybean oil",
+      "url": "https://www.feedtables.com/content/soybean-oil",
+      "http_status": 200,
+      "bytes_markdown": 50292,
+      "result": "extracted DM/fat/AMEn rows"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables sodium chloride",
+      "url": "https://www.feedtables.com/content/sodium-chloride",
+      "http_status": 200,
+      "bytes_markdown": 40209,
+      "result": "extracted DM/Na rows; chloride row not captured"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables L-lysine HCl",
+      "url": "https://www.feedtables.com/content/l-lysine-hcl",
+      "http_status": 200,
+      "bytes_markdown": 40740,
+      "result": "extracted DM/CP/gross energy/minerals; pure lysine row not captured"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables DL-methionine",
+      "url": "https://www.feedtables.com/content/dl-methionine",
+      "http_status": 200,
+      "bytes_markdown": 40882,
+      "result": "extracted DM/CP/gross energy/minerals; pure methionine row not captured"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables L-threonine",
+      "url": "https://www.feedtables.com/content/l-threonine",
+      "http_status": 429,
+      "result": "rate limited; no values recorded"
+    },
+    {
+      "time": "2026-12-05",
+      "action": "Scrape Feedtables terms",
+      "url": "https://www.feedtables.com/content/terms-use",
+      "http_status": 200,
+      "result": "placeholder lorem ipsum; no usable license terms"
+    }
+  ]
+}

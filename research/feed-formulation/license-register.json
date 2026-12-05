@@ -1,0 +1,137 @@
+{
+  "generated_at": "2026-12-05",
+  "records": [
+    {
+      "source_id": "aviagen-ross-2022",
+      "title": "Ross Broiler Nutrition Specifications 2022",
+      "organization": "Aviagen",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Publicly accessible PDF. No explicit redistribution permission was reviewed. Do not redistribute the document."
+    },
+    {
+      "source_id": "feedtables-maize",
+      "title": "Maize — Tables of composition and nutritional values of feed materials",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text (lorem ipsum); no extraction/redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-soybean-meal-48",
+      "title": "Soybean meal, oil <5%, 48% protein + oil",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-limestone",
+      "title": "Limestone",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-dcp-dihydrate",
+      "title": "Dicalcium phosphate dihydrate",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-soybean-oil",
+      "title": "Soybean oil",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-sodium-chloride",
+      "title": "Sodium chloride",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-l-lysine-hcl",
+      "title": "L-lysine HCl",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "feedtables-dl-methionine",
+      "title": "DL-methionine",
+      "organization": "INRAE, CIRAD, AFZ",
+      "public_access": "yes",
+      "extraction_permission": "unresolved",
+      "redistribution_permission": "unresolved",
+      "commercial_use": "not established",
+      "license_status": "UNRESOLVED",
+      "note": "Terms page contains placeholder text; no redistribution permission found."
+    },
+    {
+      "source_id": "cobb-500-2022",
+      "title": "Cobb500 Broiler Performance and Nutrition Supplement",
+      "organization": "Cobb-Vantress",
+      "public_access": "not inspected",
+      "extraction_permission": "not granted",
+      "redistribution_permission": "not granted",
+      "commercial_use": "not established",
+      "license_status": "NOT_ASSESSED",
+      "note": "No explicit permission reviewed."
+    },
+    {
+      "source_id": "hy-line-brown",
+      "title": "Hy-Line Brown Performance Standards / Management Guide",
+      "organization": "Hy-Line International",
+      "public_access": "not inspected",
+      "extraction_permission": "not granted",
+      "redistribution_permission": "not granted",
+      "commercial_use": "not established",
+      "license_status": "NOT_ASSESSED",
+      "note": "No explicit permission reviewed."
+    },
+    {
+      "source_id": "nrc-poultry-1994",
+      "title": "Nutrient Requirements of Poultry, 9th revised edition",
+      "organization": "National Research Council",
+      "public_access": "not inspected",
+      "extraction_permission": "not granted",
+      "redistribution_permission": "not granted",
+      "commercial_use": "not established",
+      "license_status": "RESTRICTED",
+      "note": "Copyrighted book; do not redistribute tables."
+    }
+  ]
+}

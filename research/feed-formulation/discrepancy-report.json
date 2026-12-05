@@ -1,0 +1,295 @@
+{
+  "generated_at": "2026-12-05",
+  "records": [
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "cp",
+      "existing_value": 85,
+      "source_value": 76,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 9,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "cf",
+      "existing_value": 22,
+      "source_value": 23,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -1,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "ca",
+      "existing_value": 0.2,
+      "source_value": 0.4,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -0.2,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "p",
+      "existing_value": 2.8,
+      "source_value": 2.5,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.2999999999999998,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "na",
+      "existing_value": 0.1,
+      "source_value": 0.03,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.07,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "lys",
+      "existing_value": 2.4,
+      "source_value": 2.3,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.10000000000000009,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "met",
+      "existing_value": 1.8,
+      "source_value": 1.6,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.19999999999999996,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "mcy",
+      "existing_value": 3.6,
+      "source_value": 3.5,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.10000000000000009,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "thr",
+      "existing_value": 3,
+      "source_value": 2.9,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.10000000000000009,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "maize-yellow",
+      "nutrient_id": "avP",
+      "existing_value": 0.8,
+      "source_value": 0.6,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.20000000000000007,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "cp",
+      "existing_value": 480,
+      "source_value": 462,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 18,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "cf",
+      "existing_value": 30,
+      "source_value": 60,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -30,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "ca",
+      "existing_value": 2.7,
+      "source_value": 3.4,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -0.6999999999999997,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "p",
+      "existing_value": 6.5,
+      "source_value": 6.2,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.2999999999999998,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "na",
+      "existing_value": 0.2,
+      "source_value": 0.14,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.06,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "lys",
+      "existing_value": 30,
+      "source_value": 28.8,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 1.1999999999999993,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "met",
+      "existing_value": 6.5,
+      "source_value": 6.6,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -0.09999999999999964,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "mcy",
+      "existing_value": 13.5,
+      "source_value": 13.9,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -0.40000000000000036,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "thr",
+      "existing_value": 18.5,
+      "source_value": 17.7,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.8000000000000007,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "soybean-meal-48",
+      "nutrient_id": "avP",
+      "existing_value": 2.2,
+      "source_value": 1.4,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 0.8000000000000003,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "limestone",
+      "nutrient_id": "ca",
+      "existing_value": 380,
+      "source_value": 350,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 30,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "dicalcium-phosphate",
+      "nutrient_id": "ca",
+      "existing_value": 230,
+      "source_value": 239,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -9,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "dicalcium-phosphate",
+      "nutrient_id": "p",
+      "existing_value": 180,
+      "source_value": 170,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 10,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "dicalcium-phosphate",
+      "nutrient_id": "avP",
+      "existing_value": 180,
+      "source_value": 133,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 47,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "dicalcium-phosphate",
+      "nutrient_id": "na",
+      "existing_value": 0,
+      "source_value": 1.13,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -1.13,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "vegetable-oil",
+      "nutrient_id": "fat",
+      "existing_value": 995,
+      "source_value": 997,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -2,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "salt",
+      "nutrient_id": "na",
+      "existing_value": 390,
+      "source_value": 380,
+      "unit": "g/kg (canonical app unit)",
+      "difference": 10,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "l-lysine-hcl",
+      "nutrient_id": "cp",
+      "existing_value": 950,
+      "source_value": 954,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -4,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    },
+    {
+      "ingredient_id": "dl-methionine",
+      "nutrient_id": "cp",
+      "existing_value": 580,
+      "source_value": 584,
+      "unit": "g/kg (canonical app unit)",
+      "difference": -4,
+      "likely_cause": "Different source/compilation and possibly different nutrient definition (ME vs AMEn, total vs available P).",
+      "action": "No application value changed. License unresolved and source basis must be harmonised before adoption."
+    }
+  ]
+}
