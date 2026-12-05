@@ -273,6 +273,37 @@ test("duplicate legacy formulation IDs abort migration without partial writes", 
   expect(saved).toContain("Duplicate");
 });
 
+test("simulated quota write failure is reported, preserves data and a later save succeeds", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/feed-formulation/workspace");
+  await page.getByRole("checkbox", { name: /^Use / }).first().waitFor();
+  for (const checkbox of await page.getByRole("checkbox", { name: /^Constrain / }).all()) {
+    if (await checkbox.isChecked()) await checkbox.uncheck();
+  }
+  await page.getByRole("button", { name: "Run optimization" }).click();
+  await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
+
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
+    (window as unknown as { __originalPut?: typeof proto.put }).__originalPut = proto.put;
+    proto.put = function (...args: unknown[]) {
+      if ((this as IDBObjectStore).name === "formulations") throw new DOMException("Quota exceeded", "QuotaExceededError");
+      return (window as unknown as { __originalPut: typeof proto.put }).__originalPut.apply(this, args);
+    };
+  });
+  await page.getByRole("button", { name: /^Save$/ }).click();
+  await expect(page.getByText("Could not save locally.")).toBeVisible();
+
+  await page.evaluate(() => {
+    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
+    proto.put = (window as unknown as { __originalPut: typeof proto.put }).__originalPut;
+  });
+  await page.getByRole("button", { name: /^Save$/ }).click();
+  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  const result = await state(page);
+  expect(result.formulations).toHaveLength(1);
+});
+
 test("interrupted migration transaction preserves localStorage and retries without duplication", async ({ page }) => {
   await page.addInitScript(() => {
     const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
