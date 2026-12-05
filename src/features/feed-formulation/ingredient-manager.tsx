@@ -5,7 +5,7 @@ import { Download, Trash2, Upload } from "lucide-react";
 import type { Ingredient, IngredientCategory, NutrientId } from "@/lib/nutrition/types";
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { INGREDIENTS } from "@/data/feed/ingredients";
-import { loadCustomIngredients, saveCustomIngredients } from "@/features/feed-formulation/storage";
+import { initFeedStorage, loadCustomIngredientsAsync, saveCustomIngredientsAsync } from "@/features/feed-formulation/db";
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
 import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
@@ -25,16 +25,18 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   const [draft, setDraft] = useState(() => customIngredientTemplate());
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read after mount
-    setCustom(loadCustomIngredients());
+    void (async () => {
+      await initFeedStorage();
+      setCustom(await loadCustomIngredientsAsync());
+    })();
   }, []);
 
-  function persist(next: Ingredient[]) {
+  async function persist(next: Ingredient[]) {
     setCustom(next);
-    saveCustomIngredients(next);
+    await saveCustomIngredientsAsync(next);
   }
 
-  function add() {
+  async function add() {
     if (!draft.name.en.trim() || !Number.isFinite(draft.pricePerKg) || draft.pricePerKg < 0) {
       setMessage("Name and a finite, non-negative price are required.");
       return;
@@ -43,7 +45,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       setMessage("Duplicate custom ingredient id.");
       return;
     }
-    persist([...custom, { ...draft, official: false }]);
+    await persist([...custom, { ...draft, official: false }]);
     setDraft(customIngredientTemplate());
     setMessage("Custom ingredient saved locally.");
   }
@@ -73,7 +75,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   async function importXlsx(file: File) {
     try {
       const parsed = await parseIngredientXlsx(file);
-      persist([...custom, ...parsed.ingredients]);
+      await persist([...custom, ...parsed.ingredients]);
       setMessage(`Imported ${parsed.ingredients.length} ingredient(s) from XLSX; rejected ${parsed.rejected} row(s).`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "XLSX import failed.");
@@ -128,7 +130,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
         sourceDetail: "Imported from user CSV.",
       });
     }
-    persist([...custom, ...added]);
+    await persist([...custom, ...added]);
     setMessage(`Imported ${added.length} ingredient(s); rejected ${rejected} row(s).`);
   }
 
@@ -180,7 +182,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
                   <td className="p-2 font-mono">{ingredient.pricePerKg.toLocaleString("id-ID")}</td>
                   <td className="p-2 text-xs text-muted">{ingredient.official ? ingredient.sourceRef : "local-user"}</td>
                   <td className="p-2 text-xs text-muted">{ingredient.verificationStatus}</td>
-                  <td className="p-2">{!ingredient.official ? <Button size="sm" variant="ghost" onClick={() => persist(custom.filter((item) => item.id !== ingredient.id))}><Trash2 className="h-3.5 w-3.5" /> Delete</Button> : <span className="text-xs text-muted">read-only</span>}</td>
+                  <td className="p-2">{!ingredient.official ? <Button size="sm" variant="ghost" onClick={() => void persist(custom.filter((item) => item.id !== ingredient.id))}><Trash2 className="h-3.5 w-3.5" /> Delete</Button> : <span className="text-xs text-muted">read-only</span>}</td>
                 </tr>
               ))}
             </tbody>

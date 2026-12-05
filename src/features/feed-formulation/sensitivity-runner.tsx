@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import type { SolveResult } from "@/lib/nutrition/types";
-import { loadLastResult, allIngredients, profileFromInput } from "@/features/feed-formulation/storage";
+import { allIngredientsAsync, initFeedStorage, loadLastResultAsync } from "@/features/feed-formulation/db";
+import { profileFromInput } from "@/features/feed-formulation/storage";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { formatMoney, formatNumber } from "@/lib/nutrition/conversions";
 import { Badge, Button, Card } from "@/components/ui";
@@ -14,8 +15,10 @@ export function SensitivityRunner() {
   const optimizer = useOptimizer();
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- last result is read after mount
-    setBaseline(loadLastResult());
+    void (async () => {
+      await initFeedStorage();
+      setBaseline(await loadLastResultAsync());
+    })();
   }, []);
 
   if (!baseline) {
@@ -33,7 +36,7 @@ export function SensitivityRunner() {
           <p className="font-medium">{baseline.input.name}</p>
           <p className="text-xs text-muted">Baseline {baseline.status} · {baseline.objectivePerKg === null ? "—" : formatMoney(baseline.objectivePerKg)}/kg</p>
         </div>
-        <Button className="ml-auto" onClick={() => optimizer.runSensitivity(baseline.input, allIngredients(), profileFromInput(baseline.input))} disabled={optimizer.running}>
+        <Button className="ml-auto" onClick={() => void allIngredientsAsync().then((catalogue) => optimizer.runSensitivity(baseline.input, catalogue, profileFromInput(baseline.input)))} disabled={optimizer.running}>
           {optimizer.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Run scenarios
         </Button>
         <Button variant="outline" onClick={optimizer.cancel} disabled={!optimizer.running}>Cancel</Button>

@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
-import type { SavedFormulation } from "@/features/feed-formulation/storage";
-import { loadSaved, deleteSaved } from "@/features/feed-formulation/storage";
+import {
+  deleteSavedAsync,
+  initFeedStorage,
+  loadSavedAsync,
+  saveFormulationAsync,
+  type SavedFormulation,
+} from "@/features/feed-formulation/db";
 import { Button, Card } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -13,17 +18,19 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read after mount
-    setItems(loadSaved());
+    void (async () => {
+      await initFeedStorage();
+      setItems(await loadSavedAsync());
+    })();
   }, []);
 
-  function remove(id: string) {
-    deleteSaved(id);
-    setItems(loadSaved());
+  async function remove(id: string) {
+    await deleteSavedAsync(id);
+    setItems(await loadSavedAsync());
   }
 
-  function exportAll() {
-    const blob = new Blob([JSON.stringify(loadSaved(), null, 2)], { type: "application/json" });
+  async function exportAll() {
+    const blob = new Blob([JSON.stringify(await loadSavedAsync(), null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -40,13 +47,14 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!Array.isArray(parsed)) throw new Error("Expected an array.");
-      const existing = loadSaved();
+      const existing = await loadSavedAsync();
       const valid = parsed.filter((item): item is SavedFormulation =>
         typeof item === "object" && item !== null && "id" in item && "input" in item && "result" in item,
       );
-      const merged = [...valid.filter((item) => !existing.some((old) => old.id === item.id)), ...existing];
-      window.localStorage.setItem("ul-ff-saved", JSON.stringify(merged));
-      setItems(merged);
+      for (const item of valid) {
+        if (!existing.some((old) => old.id === item.id)) await saveFormulationAsync(item.input, item.result);
+      }
+      setItems(await loadSavedAsync());
       setMessage(`Imported ${valid.length} formulation(s).`);
     } catch {
       setMessage("Project import failed: invalid JSON structure.");
@@ -56,7 +64,7 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={exportAll} disabled={items.length === 0}><Download className="h-4 w-4" /> Export project</Button>
+        <Button variant="outline" onClick={() => void exportAll()} disabled={items.length === 0}><Download className="h-4 w-4" /> Export project</Button>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
           <Upload className="h-4 w-4" /> Import project
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importAll(file); event.target.value = ""; }} />
@@ -77,7 +85,7 @@ export function SavedFormulas({ locale }: { locale: Locale }) {
               <div className="ml-auto flex flex-wrap gap-1">
                 <Link className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm hover:bg-surface-2" href={`/feed-formulation/workspace?id=${item.id}`}>Open</Link>
                 <Link className="inline-flex h-8 items-center rounded-md border border-line px-3 text-sm hover:bg-surface-2" href={`/feed-formulation/comparison?a=${item.id}`}>Compare</Link>
-                <Button size="sm" variant="ghost" onClick={() => remove(item.id)}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
+                <Button size="sm" variant="ghost" onClick={() => void remove(item.id)}><Trash2 className="h-3.5 w-3.5" /> Delete</Button>
               </div>
             </Card>
           ))}

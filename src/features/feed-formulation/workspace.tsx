@@ -8,7 +8,8 @@ import { NUTRIENT_BY_ID, CORE_CONSTRAINT_NUTRIENTS } from "@/lib/nutrition/nutri
 import { canonicalToDisplay, displayToCanonical, formatMoney, formatNumber } from "@/lib/nutrition/conversions";
 import { REQUIREMENT_PROFILES, profilesForSpecies, SPECIES_OPTIONS } from "@/data/feed/requirements";
 import { createDefaultInput, applyProfile } from "@/features/feed-formulation/defaults";
-import { allIngredients, loadSaved, saveFormulation, saveLastResult, profileFromInput } from "@/features/feed-formulation/storage";
+import { profileFromInput } from "@/features/feed-formulation/storage";
+import { allIngredientsAsync, initFeedStorage, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
 import { buildPdf, buildXlsx, downloadBytes } from "@/lib/optimization/export";
@@ -51,27 +52,27 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   const optimizer = useOptimizer();
 
   useEffect(() => {
-    const loaded = allIngredients();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read after mount
-    setCatalogue(loaded);
-     
-    setInput((current) => ({
-      ...current,
-      selections: [
-        ...current.selections,
-        ...loaded.filter((item) => !current.selections.some((selection) => selection.ingredientId === item.id)).map(emptySelection),
-      ],
-    }));
-    const id = new URLSearchParams(window.location.search).get("id");
-    if (id) {
-      const saved = loadSaved().find((item) => item.id === id);
-       
-      if (saved) setInput(saved.input);
-    }
+    void (async () => {
+      await initFeedStorage();
+      const loaded = await allIngredientsAsync();
+      setCatalogue(loaded);
+      setInput((current) => ({
+        ...current,
+        selections: [
+          ...current.selections,
+          ...loaded.filter((item) => !current.selections.some((selection) => selection.ingredientId === item.id)).map(emptySelection),
+        ],
+      }));
+      const id = new URLSearchParams(window.location.search).get("id");
+      if (id) {
+        const saved = (await loadSavedAsync()).find((item) => item.id === id);
+        if (saved) setInput(saved.input);
+      }
+    })();
   }, []);
 
   useEffect(() => {
-    if (optimizer.result) saveLastResult(optimizer.result);
+    if (optimizer.result) void saveLastResultAsync(optimizer.result);
   }, [optimizer.result]);
 
   const profile = profileFromInput(input);
@@ -116,10 +117,14 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
     optimizer.run(input, catalogue, profile);
   }
 
-  function save() {
+  async function save() {
     if (!optimizer.result) return;
-    const record = saveFormulation(input, optimizer.result);
-    setToast(record ? `Saved “${record.name}” locally.` : "Could not save locally.");
+    try {
+      const record = await saveFormulationAsync(input, optimizer.result);
+      setToast(`Saved “${record.name}” locally.`);
+    } catch {
+      setToast("Could not save locally.");
+    }
     window.setTimeout(() => setToast(""), 3000);
   }
 

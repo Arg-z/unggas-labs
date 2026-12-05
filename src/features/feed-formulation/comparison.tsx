@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { loadSaved, type SavedFormulation } from "@/features/feed-formulation/storage";
+import { initFeedStorage, loadSavedAsync, type SavedFormulation } from "@/features/feed-formulation/db";
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { canonicalToDisplay, formatMoney, formatNumber } from "@/lib/nutrition/conversions";
 import { Card, Select } from "@/components/ui";
@@ -12,14 +12,14 @@ export function Comparison({ locale }: { locale: Locale }) {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   useEffect(() => {
-    const saved = loadSaved();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read after mount
-    setItems(saved);
-    const params = new URLSearchParams(window.location.search);
-     
-    setA(params.get("a") ?? saved[0]?.id ?? "");
-     
-    setB(params.get("b") ?? saved[1]?.id ?? "");
+    void (async () => {
+      await initFeedStorage();
+      const saved = await loadSavedAsync();
+      setItems(saved);
+      const params = new URLSearchParams(window.location.search);
+      setA(params.get("a") ?? saved[0]?.id ?? "");
+      setB(params.get("b") ?? saved[1]?.id ?? "");
+    })();
   }, []);
 
   const left = useMemo(() => items.find((item) => item.id === a), [items, a]);
