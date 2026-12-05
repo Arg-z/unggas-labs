@@ -159,7 +159,7 @@ test("blocked upgrade is surfaced, v1 data survives and closing the blocker allo
   }, DB_NAME);
 
   await page.goto("/feed-formulation/workspace");
-  await expect(page.getByRole("alert")).toContainText(/blocked/i);
+  await expect(page.locator('[role="alert"]').filter({ hasText: /blocked/i })).toBeVisible();
 
   const before = await blocker.evaluate(async () => {
     const db = (window as unknown as { __blocker: IDBDatabase }).__blocker;
@@ -240,7 +240,9 @@ test("aborted write transaction rolls back partial writes and a later commit suc
       };
       tx.onabort = () => resolve(true);
       tx.oncomplete = () => resolve(false);
-      tx.onerror = () => reject(tx.error);
+      tx.onerror = () => {
+        if (tx.error) reject(tx.error);
+      };
     });
     const afterAbort = await read("abort-existing");
     const newAfterAbort = await read("abort-new");
@@ -262,7 +264,7 @@ test("duplicate legacy formulation IDs abort migration without partial writes", 
     localStorage.setItem("ul-ff-saved", JSON.stringify([formulation, { ...formulation, name: "Duplicate" }]));
   }, { formulation: legacyFormulation });
   await page.goto("/feed-formulation/workspace");
-  await expect(page.getByRole("alert")).toContainText(/duplicate ID|migration aborted/i);
+  await expect(page.locator('[role="alert"]').filter({ hasText: /duplicate ID|migration aborted/i })).toBeVisible();
 
   const result = await state(page);
   expect(result.formulations).toHaveLength(0);
@@ -278,7 +280,7 @@ test("invalid legacy ingredient values abort migration and preserve localStorage
     localStorage.setItem("ul-ff-custom-ingredients", JSON.stringify([{ ...ingredient, id: "bad-ing", nutrients: { me: "invalid" } }]));
   }, { formulation: legacyFormulation, ingredient: legacyIngredient });
   await page.goto("/feed-formulation/workspace");
-  await expect(page.getByRole("alert")).toContainText(/invalid|migration aborted/i);
+  await expect(page.locator('[role="alert"]').filter({ hasText: /invalid|migration aborted/i })).toBeVisible();
 
   const result = await state(page);
   expect(result.formulations).toHaveLength(0);
