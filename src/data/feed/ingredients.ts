@@ -1,5 +1,5 @@
 import type { Ingredient } from "@/lib/nutrition/types";
-import { E2E_INGREDIENTS } from "./e2e-fixtures";
+import { E2E_INGREDIENTS } from "@/data/feed/e2e-fixtures";
 
 /**
  * Compiled reference values, per kg as-fed.

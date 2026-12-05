@@ -1,13 +1,15 @@
-# Cross-Browser Compatibility — Mission 002-A5
+# Cross-Browser Compatibility — Mission 002-A6
 
 | Check | Chromium | Firefox | WebKit |
 |---|---|---|---|
 | Scientific mismatch matrix | PASS | PASS | PASS |
 | Compatible SID fixture | PASS | PASS | PASS |
-| IndexedDB migration | BLOCKED | BLOCKED | BLOCKED |
-| CSV/XLSX import | PASS | PASS | FAIL |
-| Invalid upload rejection | PASS | PASS | FAIL |
-| Calculator route smoke | FAIL | FAIL | FAIL |
-| Worker/WASM and modes (A4) | PASS | PASS | PASS |
-| Exports (A4) | PASS | PASS | PASS |
-| FCR regression | PASS | PASS | FAIL |
+| IndexedDB migration / idempotency | PASS | PASS | PASS |
+| CSV/XLSX import | PASS | PASS | PASS |
+| Invalid upload rejection | PASS | PASS | PASS |
+| Calculator route smoke | PASS | PASS | PASS |
+| FCR numerical | PASS | PASS | PASS |
+| Worker/WASM/modes | PASS | PASS | PASS |
+| Exports | PASS | PASS | PASS |
+
+75/75 tests passed, 0 failed, 0 skipped. Round-trip and full category numerical coverage remain NOT_RUN.

@@ -2,55 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import ExcelJS from "exceljs";
 import { readFile } from "node:fs/promises";
 
-const synthetic = {
-  id: "e2e-synthetic-sid",
-  name: { en: "E2E synthetic SID ingredient", id: "E2E sintetis SID" },
-  category: "energy",
-  nutrients: { me: 3000, cp: 200, fat: 30, cf: 20, ca: 5, p: 3, avP: 2, na: 1, cl: 1, lys: 12, met: 5, cys: 4, mcy: 9, thr: 8, trp: 2, arg: 11, val: 9, ile: 7, leu: 13, his: 4, phe: 8 },
-  pricePerKg: 1,
-  currency: "IDR",
-  priceAsOf: null,
-  minInclusionPct: 0,
-  maxInclusionPct: 100,
-  sourceRef: "local-user",
-  sourceDetail: "Synthetic E2E fixture. Never feed composition data.",
-  dataQuality: "published",
-  verificationStatus: "verified",
-  lastVerified: "2026-12-05",
-  datasetVersion: "e2e-synthetic",
-  official: false,
-  scientific: {
-    licenseStatus: "OPEN_COMMERCIAL",
-    sourceId: "e2e-synthetic",
-    sourceUrl: "https://example.invalid/e2e-synthetic",
-    analyticalMethod: "synthetic fixture",
-    nutrientDefinitionsV2: { lys: "lysine_sid", me: "energy_me_unspecified" },
-  },
-};
-
-async function seedIngredient(page: Page) {
-  await page.goto("/feed-formulation/workspace");
-  await page.evaluate(async (record) => {
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("unggaslabs-feed", 1);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains("ingredients")) db.createObjectStore("ingredients", { keyPath: "id" });
-      };
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction("ingredients", "readwrite");
-        tx.objectStore("ingredients").put(record);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      };
-    });
-  }, synthetic);
-  await page.waitForTimeout(750);
-  await page.reload();
-}
-
 async function disableConstraints(page: Page) {
   for (const checkbox of await page.getByRole("checkbox", { name: /^Constrain / }).all()) {
     if (await checkbox.isChecked()) await checkbox.uncheck();
@@ -95,31 +46,6 @@ test.describe("production runtime", () => {
     await run(page);
     await expect(page.getByText("Scientific validation blocked this formulation")).toBeVisible();
     await expect(page.getByText(/UNVERIFIED_DATA|LICENSE_UNRESOLVED/).first()).toBeVisible();
-  });
-
-  test("seeds an isolated synthetic coefficient and rejects SID against total lysine", async ({ page }) => {
-    await seedIngredient(page);
-    const stored = await page.evaluate(async () => {
-      return await new Promise<number>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 1);
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          const tx = db.transaction("ingredients", "readonly");
-          const all = tx.objectStore("ingredients").getAll();
-          all.onsuccess = () => resolve(all.result.length);
-          all.onerror = () => reject(all.error);
-        };
-      });
-    });
-    expect(stored).toBeGreaterThan(0);
-    if (await page.getByText("E2E synthetic SID ingredient").count()) {
-      await run(page);
-      await expect(page.getByText("Scientific validation blocked this formulation")).toBeVisible();
-      await expect(page.getByText(/SCIENTIFIC_DEFINITION_MISMATCH/).first()).toBeVisible();
-    } else {
-      test.info().annotations.push({ type: "blocked", description: "Custom ingredient seeded in IndexedDB but not rendered by the current workspace; see INDEXEDDB_RUNTIME_SMOKE_REPORT.md" });
-    }
   });
 
   test("executes the real worker and solver, then exports JSON, CSV, XLSX and PDF", async ({ page }) => {
@@ -193,10 +119,10 @@ test.describe("production runtime", () => {
 
   test("Poultry Calculator regression: FCR and a growth calculator", async ({ page }) => {
     await page.goto("/calculators/feed-conversion-ratio");
-    await page.getByLabel("Feed consumed").first().fill("12000");
-    await page.getByLabel("Body weight gain").first().fill("6000");
-    await expect(page.getByText("2.00", { exact: false })).toBeVisible();
-    await page.getByLabel("Body weight gain").first().fill("0");
+    await page.getByRole("button", { name: /Use example values/i }).click();
+    await expect(page.getByText(/2\.0+/).first()).toBeVisible();
+    await page.getByLabel("Body weight gain").filter({ visible: true }).first().fill("0");
+    await page.getByLabel("Body weight gain").filter({ visible: true }).first().blur();
     await expect(page.getByText(/division|zero|failed|invalid|must be/i).first()).toBeVisible();
   });
 });

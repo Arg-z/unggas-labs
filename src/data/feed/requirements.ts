@@ -1,5 +1,5 @@
 import type { NutrientConstraint, NutrientId, RequirementProfile } from "@/lib/nutrition/types";
-import { E2E_PROFILES } from "./e2e-fixtures";
+import { E2E_PROFILES } from "@/data/feed/e2e-fixtures";
 
 const c = (min?: number, max?: number): NutrientConstraint => ({
   ...(min === undefined ? {} : { min }),

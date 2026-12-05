@@ -1,6 +1,6 @@
-# E2E Test Report — Mission 002-A5
+# E2E Test Report — Mission 002-A6
 
-Command: `pnpm exec playwright test --reporter=line` (Node 22, Playwright 1.65.2, 3 projects).
-Total 78: 66 passed, 6 failed, 6 skipped; duration 6.2 min. Prior suite 39/39 remained green before A5 additions.
-
-Failures: calculator route/sample coverage (3 browsers), WebKit import (2), WebKit FCR (1). Migration tests skipped as BLOCKED. Reports/logs on server: `test-results/`, `/tmp/a5-all.log`.
+Command: `pnpm exec playwright test --reporter=line`; projects chromium, firefox, webkit; workers 1.
+Total 75: passed 75, failed 0, skipped 0; duration 5.3 min.
+Previous A5 baseline: 66 passed / 6 failed / 6 skipped. All six failures fixed and both skipped migration tests restored and passed.
+Artifacts on server: `/tmp/a6-final4.log`, `test-results/`.

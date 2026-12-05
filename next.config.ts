@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import path from "node:path";
+
+const e2eFixtures = process.env.NEXT_PUBLIC_E2E_FIXTURES === "1";
+const emptyFixtures = path.resolve(process.cwd(), "src/data/feed/e2e-fixtures.empty.ts");
 
 const csp = [
   "default-src 'self'",
@@ -26,6 +30,19 @@ const securityHeaders = [
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  ...(e2eFixtures
+    ? {}
+    : {
+        turbopack: {
+          resolveAlias: {
+            "@/data/feed/e2e-fixtures": "./src/data/feed/e2e-fixtures.empty.ts",
+          },
+        },
+        webpack: (webpackConfig) => {
+          webpackConfig.resolve.alias["@/data/feed/e2e-fixtures"] = emptyFixtures;
+          return webpackConfig;
+        },
+      }),
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

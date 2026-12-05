@@ -1,5 +1,5 @@
 # IndexedDB Migration Verification
 
-Direct object-store lifecycle and legacy localStorage migration tests were written but could not be stabilized within this mission; both are marked `test.fixme` and reported BLOCKED, not passed. Existing A4 save/reload smoke remains PASS.
+Legacy localStorage payloads for formulations, custom ingredients and last result were migrated through the real application. Verified record counts, nutrient values, scientific identifiers, license metadata, verification status, provenance and ambiguous ME definition by deep equality. A second reload did not duplicate records; invalid JSON migration preserved the original localStorage payload.
 
-Schema/store inventory: formulations, history, ingredients, profiles, prices, preferences exist. Full create/read/update/delete, deep migration equality, interrupted migration and idempotency remain unverified. No user data was deleted.
+Passed in Chromium, Firefox and WebKit. Not verified: update/delete of every store, interrupted transaction recovery, profiles and price-history migration. G08 remains PARTIAL.
