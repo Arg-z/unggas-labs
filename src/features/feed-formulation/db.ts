@@ -123,6 +123,58 @@ async function setPreference<T>(key: string, value: T): Promise<void> {
   await put("preferences", { key, value });
 }
 
+function legacyRecords(value: unknown, label: string): Record<string, unknown>[] {
+  if (!Array.isArray(value)) throw new Error(`Legacy ${label} payload is not an array; migration aborted.`);
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error(`Legacy ${label} record must be an object; migration aborted.`);
+    }
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id) {
+      throw new Error(`Legacy ${label} record is missing an ID; migration aborted.`);
+    }
+    if (seen.has(record.id)) {
+      throw new Error(`Legacy ${label} payload contains duplicate ID ${record.id}; migration aborted.`);
+    }
+    seen.add(record.id);
+  }
+  return value as Record<string, unknown>[];
+}
+
+function validateLegacySaved(value: unknown): SavedFormulation[] {
+  const records = legacyRecords(value, "formulation");
+  for (const record of records) {
+    if (!record.input || typeof record.input !== "object" || !record.result || typeof record.result !== "object") {
+      throw new Error(`Legacy formulation ${String(record.id)} is missing input or result; migration aborted.`);
+    }
+  }
+  return value as SavedFormulation[];
+}
+
+function validateLegacyIngredients(value: unknown): Ingredient[] {
+  const records = legacyRecords(value, "ingredient");
+  for (const record of records) {
+    const name = record.name as { en?: unknown } | undefined;
+    if (!name || typeof name.en !== "string" || !name.en.trim()) {
+      throw new Error(`Legacy ingredient ${String(record.id)} is missing a name; migration aborted.`);
+    }
+    if (!record.nutrients || typeof record.nutrients !== "object") {
+      throw new Error(`Legacy ingredient ${String(record.id)} is missing nutrients; migration aborted.`);
+    }
+    for (const [key, value] of Object.entries(record.nutrients as Record<string, unknown>)) {
+      if (value === null || value === undefined) continue;
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+        throw new Error(`Legacy ingredient ${String(record.id)} has an invalid ${key} value; migration aborted.`);
+      }
+    }
+    if (typeof record.pricePerKg !== "number" || !Number.isFinite(record.pricePerKg) || record.pricePerKg < 0) {
+      throw new Error(`Legacy ingredient ${String(record.id)} has an invalid price; migration aborted.`);
+    }
+  }
+  return value as Ingredient[];
+}
+
 export async function initFeedStorage(): Promise<void> {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") return;
   const db = await openDb();
@@ -137,12 +189,12 @@ export async function initFeedStorage(): Promise<void> {
   let last: SolveResult | null = null;
   try {
     const parsed: unknown = savedRaw ? JSON.parse(savedRaw) : [];
-    if (Array.isArray(parsed)) saved = parsed as SavedFormulation[];
+    saved = validateLegacySaved(parsed);
     const parsedCustom: unknown = customRaw ? JSON.parse(customRaw) : [];
-    if (Array.isArray(parsedCustom)) custom = parsedCustom as Ingredient[];
+    custom = validateLegacyIngredients(parsedCustom);
     last = lastRaw ? (JSON.parse(lastRaw) as SolveResult) : null;
-  } catch {
-    throw new Error("Local data could not be parsed; migration aborted without deleting the source.");
+  } catch (error) {
+    throw error instanceof Error ? error : new Error("Local data could not be validated; migration aborted without deleting the source.");
   }
 
   const tx = db.transaction(["formulations", "history", "ingredients", "preferences"], "readwrite");
