@@ -44,6 +44,11 @@ export function resultToCsv(result: SolveResult): string {
     ["Verification", result.verification?.passed ? "passed" : "not passed"],
     ["Mass balance %", result.verification ? result.verification.massBalancePct.toFixed(6) : ""],
     ["Timing ms", result.timingMs.toFixed(1)],
+    ["Nutrient Registry", result.scientific?.registryVersion ?? "2.0.0"],
+    ["Scientific validation", result.scientific?.ok ? "passed" : "blocked or unverified"],
+    ["Validation mode", result.scientific?.mode ?? "unknown"],
+    ["Eligible coefficients", `${result.scientific?.eligibleCoefficients ?? 0}/${result.scientific?.totalCoefficients ?? 0}`],
+    ["Scientific limitations", "Solved output is not a production release. Verify definitions, licenses and analyses."],
     ["Disclaimer", "Calculated result. Verify ingredient analyses and constraints with a qualified poultry nutritionist before use."],
   );
   return lines.map((line) => line.map(csvCell).join(",")).join("\r\n");

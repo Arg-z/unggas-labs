@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Download, Loader2, Play, RotateCcw, Save } from "lucide-react";
+import { AlertTriangle, Download, Loader2, Play, RotateCcw, Save, Search } from "lucide-react";
 import type { FormulationInput, Ingredient, NutrientId, SolveResult } from "@/lib/nutrition/types";
 import { NUTRIENT_BY_ID, CORE_CONSTRAINT_NUTRIENTS } from "@/lib/nutrition/nutrients";
+import { definitionFor } from "@/lib/nutrition/validation-v2";
+import { getNutrientV2 } from "@/lib/nutrition/registry-v2";
 import { canonicalToDisplay, displayToCanonical, formatMoney, formatNumber } from "@/lib/nutrition/conversions";
 import { REQUIREMENT_PROFILES, profilesForSpecies, SPECIES_OPTIONS } from "@/data/feed/requirements";
 import { createDefaultInput, applyProfile } from "@/features/feed-formulation/defaults";
@@ -49,6 +51,8 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   const [input, setInput] = useState<FormulationInput>(() => createDefaultInput());
   const [catalogue, setCatalogue] = useState<Ingredient[]>([]);
   const [toast, setToast] = useState("");
+  const [nutrientQuery, setNutrientQuery] = useState("");
+  const [showAllNutrients, setShowAllNutrients] = useState(false);
   const optimizer = useOptimizer();
 
   useEffect(() => {
@@ -78,10 +82,24 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   const profile = profileFromInput(input);
   const speciesProfiles = useMemo(() => profilesForSpecies(input.species), [input.species]);
   const selections = useMemo(() => new Map(input.selections.map((selection) => [selection.ingredientId, selection])), [input.selections]);
-  const displayConstraints = useMemo(
-    () => input.constraints.filter((constraint) => CORE_CONSTRAINT_NUTRIENTS.includes(constraint.nutrientId)),
-    [input.constraints],
-  );
+  const displayConstraints = useMemo(() => {
+    const query = nutrientQuery.trim().toLowerCase();
+    if (query) {
+      return input.constraints.filter((constraint) => {
+        const nutrient = NUTRIENT_BY_ID[constraint.nutrientId];
+        const definition = getNutrientV2(definitionFor(profile ?? {}, constraint.nutrientId));
+        return (
+          nutrient.label.en.toLowerCase().includes(query) ||
+          nutrient.label.id.toLowerCase().includes(query) ||
+          constraint.nutrientId.includes(query) ||
+          definition.id.includes(query) ||
+          definition.scientificName.toLowerCase().includes(query)
+        );
+      });
+    }
+    if (showAllNutrients) return input.constraints;
+    return input.constraints.filter((constraint) => CORE_CONSTRAINT_NUTRIENTS.includes(constraint.nutrientId));
+  }, [input.constraints, nutrientQuery, showAllNutrients, profile]);
 
   function updateSelection(ingredientId: string, patch: Partial<FormulationInput["selections"][number]>) {
     setInput((current) => {
@@ -284,8 +302,40 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
         </Card>
       ) : null}
 
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Scientific definitions — Nutrient Registry V2</h2>
+          <Badge tone={(input.dataPolicy ?? "draft") === "production" ? "warn" : "neutral"}>{input.dataPolicy ?? "draft"} mode</Badge>
+        </div>
+        <p className="mt-2 text-xs leading-relaxed text-muted">
+          Each active constraint is validated against its registered scientific definition, basis and unit before the model is built. Generic ME is not AMEn, total amino acids are not SID, and total phosphorus is not available phosphorus.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <Badge tone="neutral">profile: {profile?.verificationStatus ?? "custom"}</Badge>
+          <Badge tone="neutral">license: {profile?.scientific?.licenseStatus ?? "LICENSE_UNRESOLVED"}</Badge>
+          <Badge tone="neutral">registry 2.0.0</Badge>
+          {result?.scientific ? (
+            <Badge tone={result.scientific.ok ? "accent" : "warn"}>
+              coefficients eligible {result.scientific.eligibleCoefficients}/{result.scientific.totalCoefficients}
+            </Badge>
+          ) : null}
+        </div>
+      </Card>
+
       <Card className="overflow-hidden">
-        <div className="border-b border-line p-4"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Nutrient constraints</h2></div>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line p-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Nutrient constraints</h2>
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <Input aria-label="Search nutrients" className="h-8 w-56 pl-7" placeholder="Search nutrient or definition" value={nutrientQuery} onChange={(event) => setNutrientQuery(event.target.value)} />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" aria-label="Show all nutrients" checked={showAllNutrients} onChange={(event) => setShowAllNutrients(event.target.checked)} />
+              Show all
+            </label>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-sm">
             <thead className="bg-surface-2 text-left text-xs text-muted">
@@ -297,7 +347,17 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
                 return (
                   <tr key={constraint.nutrientId} className="border-t border-line/70">
                     <td className="p-2"><input type="checkbox" aria-label={`Constrain ${nutrient.label.en}`} checked={constraint.enabled} onChange={(event) => updateConstraint(constraint.nutrientId, { enabled: event.target.checked })} /></td>
-                    <td className="p-2 font-medium">{nutrient.label[locale]}</td>
+                    <td className="p-2 font-medium">
+                      <span className="block">{nutrient.label[locale]}</span>
+                      {(() => {
+                        const definition = getNutrientV2(definitionFor(profile ?? {}, constraint.nutrientId));
+                        return (
+                          <span className="block text-xs font-normal text-muted">
+                            <span className="font-mono">{definition.id}</span> · {definition.scientificName} · {definition.basis} · {definition.canonicalUnit}
+                          </span>
+                        );
+                      })()}
+                    </td>
                     <td className="p-2 text-muted">{nutrient.displayUnit}</td>
                     <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.min === null || constraint.min === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.min)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "min", event.target.value)} /></td>
                     <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.max === null || constraint.max === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.max)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "max", event.target.value)} /></td>

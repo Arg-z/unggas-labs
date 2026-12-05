@@ -13,11 +13,11 @@ test("directory lists all 40 calculators", async ({ page }) => {
 
 test("FCR calculator computes and rejects a zero denominator", async ({ page }) => {
   await page.goto("/calculators/feed-conversion-ratio");
-  await page.getByLabel("Feed consumed").fill("12000");
-  await page.getByLabel("Body weight gain").fill("6000");
+  await page.getByLabel("Feed consumed").first().fill("12000");
+  await page.getByLabel("Body weight gain").first().fill("6000");
   await expect(page.getByText("2.00", { exact: false })).toBeVisible();
-  await page.getByLabel("Body weight gain").fill("0");
-  await expect(page.getByText(/division|zero|failed/i)).toBeVisible();
+  await page.getByLabel("Body weight gain").first().fill("0");
+  await expect(page.getByText(/division|zero|failed/i).first()).toBeVisible();
 });
 
 test("unknown route renders the 404 page", async ({ page }) => {
