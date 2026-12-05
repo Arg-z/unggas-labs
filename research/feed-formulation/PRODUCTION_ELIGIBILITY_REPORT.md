@@ -1,26 +1,38 @@
-# Production Eligibility Report — Mission 002-A
+# Production Eligibility Report — Mission 002-A2
 
-Date: 2026-12-05. Baseline commit: `776caa0`.
+Date: 2026-12-05. Baseline commit: `fb70456`. Schema: Nutrient Registry V2.
 
-## Result
-- Production-eligible ingredients: **0**
-- Production-eligible nutrient profiles: **0**
-- Meaningful verified production formulation: **not possible with current evidence**
-- Production data gate: **unchanged and blocking**, as required
+## Outcome
+
+- Eligible nutrient coefficients: **0**
+- Eligible ingredients: **0**
+- Eligible nutrient profiles: **0**
+- Meaningful compatible formulation scenario: **not available**
+- Actual optimization with eligible data: **not run**
+- Production data gate: **blocked, unchanged**
 
 ## Gate status
-- G01 scientific provenance: **FAIL** — individual values partly mapped to reference tables, but per-nutrient page/row provenance and licensing are incomplete.
-- G02 active ingredient data: **FAIL** — all application ingredients remain non-verified; reference-table values conflict with existing values and license is unresolved.
-- G03 active profile data: **FAIL** — NRC 1994 profiles are historical; Ross 308 uses digestible amino acids and cannot be mixed with the app's total amino acid model.
-- G04 meaningful verified dataset: **FAIL** — no licensed, basis-compatible verified ingredient/profile combination.
-- G23 dataset licensing: **FAIL** — Feed Tables terms page is placeholder; Aviagen redistribution permission unresolved.
 
-## Why no dataset update was made
-A numeric extraction is not sufficient to overwrite production data. The source basis (AMEn vs ME; digestible vs total amino acids), license, and per-nutrient provenance must be resolved first. Updating only some values would create a mixed-source vector and violate the mission rules.
+| Gate | Status | Reason |
+|---|---|---|
+| G01 scientific provenance | FAIL | 402 records; per-value page/row provenance and licensing incomplete |
+| G02 active ingredient data | FAIL | No coefficient satisfies V2 definition + verification + license |
+| G03 active profile data | FAIL | NRC profiles historical; Ross uses SID/ME/available P and license unresolved |
+| G04 meaningful verified dataset | FAIL | No licensed, basis-compatible ingredient/profile matrix |
+| G23 dataset licensing | FAIL | 0 confirmed commercial/redistribution permissions; Feed Tables terms placeholder; Aviagen unresolved |
+
+## Engine readiness
+
+The compatibility engine correctly rejects ME/AMEn, AME/AMEn, total/SID, AID/SID, total/available P, missing dry matter, unverified data and unresolved/restricted licenses. It permits only physical unit and valid basis conversion.
+
+## Why no formulation was run
+
+Running the solver on legacy data would violate the coefficient-level policy. A successful LP result would not make the data legally or scientifically production-eligible.
 
 ## Unblock requirements
-1. Obtain written redistribution/commercial-use permission or use a compatibly licensed dataset.
-2. Add explicit digestible amino acid fields or obtain total amino acid tables.
-3. Harmonise ME/AMEn and total/available phosphorus definitions.
-4. Capture per-nutrient page/table/row/column identifiers.
-5. Re-run the production gate and an independent formulation test after data adoption.
+
+1. Obtain a licensed dataset with explicit commercial/redistribution permission, or written permission for the selected source values.
+2. Add explicit SID/AMEn/available-P fields or adapt the model to consume V2 identifiers.
+3. Capture per-nutrient provenance and purity for L-lysine, DL-methionine and L-threonine.
+4. Resolve DCP hydration/availability identity.
+5. Re-run coefficient eligibility, compatibility tests and an independent formulation test.

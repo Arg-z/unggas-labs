@@ -1,0 +1,308 @@
+{
+  "generated_at": "2026-12-05T10:34:59.049Z",
+  "assessment_date": "2026-12-05",
+  "sources": [
+    {
+      "source_id": "aviagen-ross-2022",
+      "dataset_title": "Ross Broiler Nutrition Specifications 2022",
+      "copyright_holder": "Aviagen",
+      "publisher": "Aviagen Group",
+      "source_url": "https://aviagen.com/assets/Tech_Center/Ross_Broiler/Ross-BroilerNutritionSpecifications2022-EN.pdf",
+      "dataset_version": "2022",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Public PDF. Copyright © 2022 Aviagen. No explicit redistribution or commercial integration permission reviewed.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-maize",
+      "dataset_title": "Maize — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/maize",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; extraction/redistribution/commercial permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-soybean-meal-48",
+      "dataset_title": "Soybean meal, oil <5%, 48% protein + oil — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/soybean-meal-oil-5-48-protein-oil",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-limestone",
+      "dataset_title": "limestone — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/limestone",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-dicalcium-phosphate-dihydrate",
+      "dataset_title": "dicalcium phosphate dihydrate — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/dicalcium-phosphate-dihydrate",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-soybean-oil",
+      "dataset_title": "soybean oil — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/soybean-oil",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-sodium-chloride",
+      "dataset_title": "sodium chloride — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/sodium-chloride",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-l-lysine-hcl",
+      "dataset_title": "l lysine hcl — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/l-lysine-hcl",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "feedtables-dl-methionine",
+      "dataset_title": "dl methionine — Feed Tables",
+      "copyright_holder": "INRAE, CIRAD, AFZ",
+      "publisher": "INRAE / CIRAD / AFZ",
+      "source_url": "https://www.feedtables.com/content/dl-methionine",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Terms page contains placeholder lorem ipsum; permission unresolved.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "cobb-500-2022",
+      "dataset_title": "Cobb500 Broiler Performance and Nutrition Supplement 2022",
+      "copyright_holder": "Cobb-Vantress",
+      "publisher": "Cobb-Vantress",
+      "source_url": "https://www.cobbgenetics.com/assets/Cobb-Files/2022-Cobb500-Broiler-Performance-Nutrition-Supplement.pdf",
+      "dataset_version": "2022",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Not assessed; no evidence gathered.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "hy-line-brown",
+      "dataset_title": "Hy-Line Brown Performance Standards / Management Guide",
+      "copyright_holder": "Hy-Line International",
+      "publisher": "Hy-Line International",
+      "source_url": "https://www.hyline.com/filesimages/Hy-Line-Products/Hy-Line-Product-PDFs/Brown/Brown%20Alt/BRN%20ALT%20STD%20ENG.pdf",
+      "dataset_version": "2024",
+      "license_name": "Unknown / not established",
+      "license_url": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Not assessed; no evidence gathered.",
+      "classification": "LICENSE_UNRESOLVED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    },
+    {
+      "source_id": "nrc-poultry-1994",
+      "dataset_title": "Nutrient Requirements of Poultry, 9th revised edition",
+      "copyright_holder": "National Research Council",
+      "publisher": "National Academy Press",
+      "source_url": null,
+      "dataset_version": "1994",
+      "license_name": "Proprietary book",
+      "license_url": null,
+      "commercial_use": "NOT_GRANTED",
+      "redistribution": "NOT_GRANTED",
+      "database_extraction_restrictions": "Not established",
+      "attribution_requirements": "Not established",
+      "modification_permissions": "Not established",
+      "license_evidence": "Copyrighted book; do not redistribute tables.",
+      "classification": "REDISTRIBUTION_RESTRICTED",
+      "unresolved_questions": [
+        "May the numerical values be extracted into a commercial application?",
+        "May the values be redistributed in exported reports?",
+        "Is attribution required?"
+      ]
+    }
+  ],
+  "open_candidates": [
+    {
+      "candidate_id": "zenodo-3674002",
+      "title": "Proximate Analysis of Selected Commercial Broiler Feeds in Makurdi metropolis",
+      "license": "CC-BY-4.0",
+      "commercial_use": "POSSIBLE_WITH_ATTRIBUTION",
+      "redistribution": "POSSIBLE_WITH_ATTRIBUTION",
+      "decision": "REJECTED_NOT_SUFFICIENT",
+      "reason": "Single-region commercial feed proximate study; no ME, amino acid, mineral matrix or ingredient coefficients"
+    },
+    {
+      "candidate_id": "zenodo-8051391",
+      "title": "Yam peels as potential feed ingredients in poultry diets",
+      "license": "CC-BY-4.0",
+      "commercial_use": "POSSIBLE_WITH_ATTRIBUTION",
+      "redistribution": "POSSIBLE_WITH_ATTRIBUTION",
+      "decision": "REJECTED_NOT_SUFFICIENT",
+      "reason": "Single ingredient study; no complete feed composition matrix"
+    },
+    {
+      "candidate_id": "dataverse-search",
+      "title": "Harvard Dataverse poultry feed composition search",
+      "license": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "decision": "REJECTED_NOT_RELEVANT",
+      "reason": "No relevant poultry feed composition dataset in the returned results"
+    },
+    {
+      "candidate_id": "figshare-search",
+      "title": "Figshare poultry feed composition search",
+      "license": null,
+      "commercial_use": "UNRESOLVED",
+      "redistribution": "UNRESOLVED",
+      "decision": "REJECTED_NOT_RELEVANT",
+      "reason": "Returned unrelated records; no usable poultry nutrient matrix"
+    }
+  ]
+}
