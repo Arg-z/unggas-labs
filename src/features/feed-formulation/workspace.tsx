@@ -54,6 +54,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   const [catalogue, setCatalogue] = useState<Ingredient[]>([]);
   const [customProfiles, setCustomProfiles] = useState<CustomProfile[]>([]);
   const [toast, setToast] = useState("");
+  const [storageError, setStorageError] = useState("");
   const [priceNotice, setPriceNotice] = useState("");
   const [nutrientQuery, setNutrientQuery] = useState("");
   const [showAllNutrients, setShowAllNutrients] = useState(false);
@@ -61,7 +62,12 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     void (async () => {
-      await initFeedStorage();
+      try {
+        await initFeedStorage();
+      } catch (error) {
+        setStorageError(error instanceof Error ? error.message : "Local storage could not be opened.");
+        return;
+      }
       const loaded = await allIngredientsAsync();
       setCatalogue(loaded);
       setCustomProfiles(await loadCustomProfilesAsync());
@@ -210,6 +216,11 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
 
   return (
     <div className="space-y-8">
+      {storageError ? (
+        <Card className="border-red-300 p-4 text-sm text-red-700 dark:text-red-300" role="alert">
+          Local storage could not be opened: {storageError} Existing data was left untouched. Close other tabs and reload.
+        </Card>
+      ) : null}
       {priceNotice ? (
         <Card className="border-accent/40 p-4 text-sm" role="status">
           {priceNotice}{" "}
