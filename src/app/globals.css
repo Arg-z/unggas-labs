@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f7faf8;
+  --surface: #ffffff;
+  --surface-2: #eef4f1;
+  --foreground: #0d1f1b;
+  --muted: #566a64;
+  --line: #dbe6e1;
+  --accent: #0d5c50;
+  --accent-hover: #0a4a41;
+  --accent-foreground: #ffffff;
+  --focus: #12796a;
+}
+
+.dark {
+  --background: #08110f;
+  --surface: #0e1a17;
+  --surface-2: #14231f;
+  --foreground: #e8f1ed;
+  --muted: #9ab0a8;
+  --line: #22352f;
+  --accent: #63d3b9;
+  --accent-hover: #8ae2cd;
+  --accent-foreground: #062420;
+  --focus: #63d3b9;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+html.dark {
+  color-scheme: dark;
+}
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.katex-display {
+  margin: 0;
+  padding: 1rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
