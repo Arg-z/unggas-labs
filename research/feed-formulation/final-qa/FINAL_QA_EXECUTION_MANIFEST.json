@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-06",
+  "initialRevision": "bfb11cf",
+  "branch": "mission-002d-backup-d3",
+  "environment": { "cpu": 2, "ramGiB": 1.9, "instabox": "OFFLINE", "productionSameHost": true },
+  "commands": [
+    { "command": "pnpm typecheck", "result": "PASS", "exit": 0 },
+    { "command": "pnpm lint", "result": "PASS", "exit": 0 },
+    { "command": "pnpm test", "result": "203/203 PASS (22 files)", "exit": 0 },
+    { "command": "NEXT_DIST_DIR=.next-prod pnpm build", "result": "PASS", "exit": 0 },
+    { "command": "playwright test e2e/backup-integrity.spec.ts --project=chromium", "result": "20/20 PASS", "exit": 0 },
+    { "command": "playwright test e2e/product002-smoke.spec.ts e2e/product002-viewports.spec.ts --project=chromium", "result": "11/11 PASS", "exit": 0 },
+    { "command": "playwright test e2e/product002-smoke.spec.ts --project=firefox", "result": "3/3 PASS", "exit": 0 },
+    { "command": "playwright test e2e/product002-smoke.spec.ts --project=webkit", "result": "3/3 PASS", "exit": 0 },
+    { "command": "pnpm audit --json", "result": "3 advisories: 1 low, 2 moderate, 0 high/critical", "exit": 0 }
+  ],
+  "notRun": ["full Playwright inventory 3 browsers", "Lighthouse", "formal benchmarks", "real-device tests", "rollback rehearsal"],
+  "logs": "/var/tmp/ul-fq-*.log"
+}

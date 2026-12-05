@@ -7,7 +7,7 @@ import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { INGREDIENTS } from "@/data/feed/ingredients";
 import { clearLastResultAsync, initFeedStorage, loadCustomIngredientsAsync, saveCustomIngredientsAsync } from "@/features/feed-formulation/db";
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
-import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
+import { buildIngredientXlsx, downloadBytes } from "@/lib/optimization/export";
 import { parseIngredientsJson, serializeIngredients } from "@/lib/nutrition/interchange";
 import { parseCsv } from "@/lib/nutrition/csv";
 import { normalizeSourceUrl } from "@/lib/nutrition/source-url";
@@ -169,16 +169,6 @@ export function IngredientManager({ locale }: { locale: Locale }) {
     }
   }
 
-  async function importXlsx(file: File) {
-    try {
-      const parsed = await parseIngredientXlsx(file);
-      await persist([...custom, ...parsed.ingredients]);
-      setMessage(`Imported ${parsed.ingredients.length} ingredient(s) from XLSX; rejected ${parsed.rejected} row(s).`);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "XLSX import failed.");
-    }
-  }
-
   async function importCsv(file: File) {
     if (file.size > 1_000_000) {
       setMessage("File is larger than 1 MB and was rejected.");
@@ -263,10 +253,9 @@ export function IngredientManager({ locale }: { locale: Locale }) {
           <Upload className="h-4 w-4" /> Import CSV
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.target.value = ""; }} />
         </label>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
-          <Upload className="h-4 w-4" /> Import XLSX
-          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importXlsx(file); event.target.value = ""; }} />
-        </label>
+        <span className="inline-flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-sm text-muted" title="Disabled pending a bounded-decompression implementation. XLSX export remains available.">
+          <Upload className="h-4 w-4" /> XLSX import disabled
+        </span>
       </div>
 
       <Card className="p-4">

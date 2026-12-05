@@ -194,13 +194,27 @@ async function openDataManagement(page: Page) {
 async function seed(page: Page, data: Record<string, Record<string, unknown>[]>) {
   await page.evaluate(async ({ dbName, data }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(dbName, 2);
+      const request = indexedDB.open(dbName, 3);
       request.onerror = () => reject(request.error);
       request.onupgradeneeded = () => {
         const upgraded = request.result;
-        for (const store of ["formulations", "history", "ingredients", "profiles", "prices", "preferences", "metadata"]) {
+        const dataStores = ["formulations", "history", "ingredients", "profiles", "prices"] as const;
+        for (const store of [...dataStores, "preferences", "metadata"] as const) {
           if (!upgraded.objectStoreNames.contains(store)) upgraded.createObjectStore(store, { keyPath: store === "preferences" || store === "metadata" ? "key" : "id" });
         }
+        const tx = request.transaction;
+        if (!tx) return;
+        const formulations = tx.objectStore("formulations");
+        const history = tx.objectStore("history");
+        const ingredients = tx.objectStore("ingredients");
+        const profiles = tx.objectStore("profiles");
+        const prices = tx.objectStore("prices");
+        if (!formulations.indexNames.contains("name")) formulations.createIndex("name", "name");
+        if (!history.indexNames.contains("formulationId")) history.createIndex("formulationId", "formulationId");
+        if (!ingredients.indexNames.contains("name")) ingredients.createIndex("name", "name.en");
+        if (!profiles.indexNames.contains("name")) profiles.createIndex("name", "name");
+        if (!prices.indexNames.contains("ingredientId")) prices.createIndex("ingredientId", "ingredientId");
+        if (!prices.indexNames.contains("date")) prices.createIndex("date", "date");
       };
       request.onsuccess = () => resolve(request.result);
     });

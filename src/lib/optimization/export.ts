@@ -290,6 +290,7 @@ export function downloadBytes(filename: string, bytes: Uint8Array, mime: string)
 }
 
 export async function parseIngredientXlsx(file: File): Promise<{ ingredients: Ingredient[]; rejected: number }> {
+  throw new Error("XLSX import is disabled pending review of bounded decompression. XLSX export remains available.");
   if (file.size > MAX_IMPORT_BYTES) throw new Error("File is larger than 2 MB.");
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();

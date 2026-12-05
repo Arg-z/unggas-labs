@@ -35,3 +35,10 @@
 - Mobile navigation uses `aria-current`, touch-sized items and constrained menu width; price chart uses ResizeObserver, readable labels and a textual summary.
 - IndexedDB v3 adds name/ingredient/date indexes; price lookups use the index; catalogue cache invalidates on ingredient writes.
 - Production build isolation via `NEXT_DIST_DIR`; test builds use `.next-dev`.
+
+## Final QA (2026-12-06)
+- Disabled XLSX import pending bounded-decompression review; export unchanged.
+- Fixed 768px navigation overflow and 320px select overflow.
+- Updated backup E2E for IndexedDB v3; added mathematical analytical tests and 8-width viewport suite.
+- Verified 203 unit tests, Chromium backup 20/20, Chromium viewports 8/8, and DB/mobile smoke on Chromium, Firefox and WebKit.
+- Production asset check found `/_next/static/chunks/*.js` returning 500; release blocked pending authorized recovery.

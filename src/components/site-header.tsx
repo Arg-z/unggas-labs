@@ -57,7 +57,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
           <span className="hidden min-[380px]:inline">{t(locale, "brand")}</span>
         </Link>
 
-        <nav aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="ml-6 hidden items-center gap-1 lg:flex">
           {NAV.map((item) => (
             <Link
               key={item.href}
@@ -87,7 +87,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
           >
             {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
           </button>
-          <details className="relative md:hidden">
+          <details className="relative lg:hidden">
             <summary aria-label={t(locale, "menu")} className={buttonClass("outline", "sm", "cursor-pointer list-none")}>
               {t(locale, "menu")}
             </summary>

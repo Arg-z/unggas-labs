@@ -36,3 +36,9 @@ Deferred verification only. These items are **not** claimed as passed.
 - [ ] Verify XLSX actual decompression bound; current implementation restricts via metadata, size, ratio, entry, ZIP64/encryption and parser caps.
 - [ ] Verify source-URL validation across all editors/imports.
 - [ ] Production build guard, synthetic fixture exclusion, isolated runtime smoke, rollback procedure.
+
+## Final QA update (2026-12-06)
+- Executed: typecheck, lint, 203 unit tests, isolated build, Chromium backup 20/20, Chromium viewports 8/8, 3-browser DB/mobile smoke.
+- Open critical: live production chunks return 500 due artifact mismatch; authorized recovery required.
+- Open: full three-browser inventory, Lighthouse/benchmarks, real-device/accessibility, rollback rehearsal, scientific/licensing gates.
+- XLSX import is disabled pending bounded decompression; export remains.
