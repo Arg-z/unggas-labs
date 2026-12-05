@@ -54,6 +54,7 @@ export default async function RequirementsPage() {
         ))}
       </div>
       <p className="mt-6 text-sm text-muted">
+        <Link className="text-accent hover:underline" href="/feed-formulation/nutrient-profiles">Manage custom nutrient profiles</Link>{" · "}
         <Link className="text-accent hover:underline" href="/feed-formulation/workspace">Open the workspace</Link> to edit any constraint. The engine does not silently relax a constraint.
       </p>
     </div>

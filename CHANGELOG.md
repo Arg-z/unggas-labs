@@ -45,3 +45,9 @@ All notable changes are recorded here. Calculator methodology is versioned per e
 - ECharts visualisations are not implemented; no chart is required by any current calculator.
 - Lighthouse scores are not published until measured on production hardware.
 - Playwright browser binaries are not installed in the build environment; e2e is configured, not run there.
+
+## Mission 002-B — Custom nutrient profiles
+
+- Added versioned USER_PROVIDED nutrient profile schema, validation, JSON import/export and IndexedDB CRUD.
+- Added profile directory, editor, nutrient Registry V2 selector and workspace selection with stale-result invalidation.
+- Production eligibility remains unchanged; custom profiles are never auto-promoted.

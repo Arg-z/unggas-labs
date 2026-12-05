@@ -11,7 +11,8 @@ import { canonicalToDisplay, displayToCanonical, formatMoney, formatNumber } fro
 import { REQUIREMENT_PROFILES, profilesForSpecies, SPECIES_OPTIONS } from "@/data/feed/requirements";
 import { createDefaultInput, applyProfile } from "@/features/feed-formulation/defaults";
 import { profileFromInput } from "@/features/feed-formulation/storage";
-import { allIngredientsAsync, initFeedStorage, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
+import { allIngredientsAsync, initFeedStorage, loadCustomProfilesAsync, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
+import { profileToFormulationInput, toRequirementProfile, type CustomProfile } from "@/lib/nutrition/profiles";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
 import { buildPdf, buildXlsx, downloadBytes } from "@/lib/optimization/export";
@@ -50,6 +51,7 @@ function emptySelection(ingredient: Ingredient) {
 export function FeedWorkspace({ locale }: { locale: Locale }) {
   const [input, setInput] = useState<FormulationInput>(() => createDefaultInput());
   const [catalogue, setCatalogue] = useState<Ingredient[]>([]);
+  const [customProfiles, setCustomProfiles] = useState<CustomProfile[]>([]);
   const [toast, setToast] = useState("");
   const [nutrientQuery, setNutrientQuery] = useState("");
   const [showAllNutrients, setShowAllNutrients] = useState(false);
@@ -60,6 +62,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
       await initFeedStorage();
       const loaded = await allIngredientsAsync();
       setCatalogue(loaded);
+      setCustomProfiles(await loadCustomProfilesAsync());
       setInput((current) => ({
         ...current,
         selections: [
@@ -79,8 +82,14 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
     if (optimizer.result) void saveLastResultAsync(optimizer.result);
   }, [optimizer.result]);
 
-  const profile = profileFromInput(input);
-  const speciesProfiles = useMemo(() => profilesForSpecies(input.species), [input.species]);
+  const customRequirements = useMemo(() => customProfiles.map(toRequirementProfile), [customProfiles]);
+  const profile = input.profileId
+    ? customRequirements.find((item) => item.id === input.profileId) ?? profileFromInput(input)
+    : null;
+  const speciesProfiles = useMemo(() => {
+    const official = profilesForSpecies(input.species);
+    return [...official, ...customRequirements.filter((item) => item.species === input.species)];
+  }, [input.species, customRequirements]);
   const selections = useMemo(() => new Map(input.selections.map((selection) => [selection.ingredientId, selection])), [input.selections]);
   const displayConstraints = useMemo(() => {
     const query = nutrientQuery.trim().toLowerCase();
@@ -200,11 +209,16 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
             <Select
               id="ff-profile"
               value={input.profileId ?? ""}
-              onChange={(event) => setInput((current) => applyProfile(current, event.target.value))}
+              onChange={(event) => {
+                const value = event.target.value;
+                const custom = customProfiles.find((item) => item.id === value);
+                setInput((current) => (custom ? profileToFormulationInput(custom, current) : applyProfile(current, value)));
+                optimizer.reset();
+              }}
             >
               <option value="">Custom constraints</option>
               {(speciesProfiles.length > 0 ? speciesProfiles : REQUIREMENT_PROFILES).map((item) => (
-                <option key={item.id} value={item.id}>{item.label[locale]}</option>
+                <option key={item.id} value={item.id}>{customRequirements.some((custom) => custom.id === item.id) ? `Custom · ${item.label[locale]}` : item.label[locale]}</option>
               ))}
             </Select>
           </Field>

@@ -1,6 +1,7 @@
 import type { FormulationInput, Ingredient, SolveResult } from "@/lib/nutrition/types";
 import { INGREDIENTS } from "@/data/feed/ingredients";
 import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
+import type { CustomProfile } from "@/lib/nutrition/profiles";
 
 const DB_NAME = "unggaslabs-feed";
 const DB_VERSION = 1;
@@ -227,6 +228,25 @@ export async function saveLastResultAsync(result: SolveResult): Promise<void> {
 
 export async function loadProfilesAsync(): Promise<StoredProfile[]> {
   return (await getAll<StoredProfile>("profiles")).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function loadCustomProfilesAsync(): Promise<CustomProfile[]> {
+  return (await getAll<CustomProfile>("profiles")).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function getCustomProfileAsync(id: string): Promise<CustomProfile | null> {
+  const db = await openDb();
+  const tx = db.transaction("profiles", "readonly");
+  const record = await requestToPromise(tx.objectStore("profiles").get(id) as IDBRequest<CustomProfile | undefined>);
+  return record ?? null;
+}
+
+export async function saveCustomProfileAsync(profile: CustomProfile): Promise<void> {
+  await put("profiles", profile);
+}
+
+export async function deleteCustomProfileAsync(id: string): Promise<void> {
+  await remove("profiles", id);
 }
 
 export async function saveProfileAsync(profile: StoredProfile): Promise<void> {
