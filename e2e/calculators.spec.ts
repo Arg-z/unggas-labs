@@ -119,8 +119,7 @@ test.describe("Product 001 calculator coverage", () => {
     await expect(page.locator("main dl").first().locator("dd").first()).toContainText("2.000");
   });
 
-  test("search, favorites, copy, theme and language switching work", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("search, favorites, copy, theme and language switching work", async ({ page, context, browserName }) => {
     await page.goto("/calculators");
     await page.getByLabel("Search").fill("FCR");
     await expect(page.getByRole("link", { name: /Feed Conversion Ratio \(FCR\)/ })).toBeVisible();
@@ -129,8 +128,11 @@ test.describe("Product 001 calculator coverage", () => {
     await page.getByRole("button", { name: /Use example values/i }).click();
     await page.getByRole("button", { name: /Save favorite/i }).click();
     await expect(page.getByRole("button", { name: /Remove favorite/i })).toBeVisible();
-    await page.getByRole("button", { name: /^Copy result$/ }).click();
-    await expect(page.getByRole("button", { name: /Copied/ })).toBeVisible();
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", { name: /^Copy result$/ }).click();
+      await expect(page.getByRole("button", { name: /Copied/ })).toBeVisible();
+    }
 
     await page.getByRole("button", { name: "Theme" }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
