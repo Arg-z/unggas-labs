@@ -4,7 +4,7 @@ import type { SolveResult } from "@/lib/nutrition/types";
 
 function csvCell(value: string | number): string {
   const text = String(value);
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 

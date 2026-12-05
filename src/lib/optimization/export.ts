@@ -10,6 +10,42 @@ const MAX_SHEETS = 5;
 const MAX_ROWS = 2_000;
 const MAX_COLS = 100;
 const MAX_CELL_TEXT = 2_000;
+
+function spreadsheetText(value: string): string {
+  const text = String(value);
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+}
+
+function assertZipBudget(buffer: ArrayBuffer): void {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if (bytes.length < 22) throw new Error("File is not a valid XLSX archive.");
+  let eocd = -1;
+  for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65_557); index -= 1) {
+    if (view.getUint32(index, true) === 0x06054b50) { eocd = index; break; }
+  }
+  if (eocd < 0) throw new Error("File is not a valid XLSX archive.");
+  const entries = view.getUint16(eocd + 10, true);
+  const directorySize = view.getUint32(eocd + 12, true);
+  const directoryOffset = view.getUint32(eocd + 16, true);
+  if (entries > 32) throw new Error("Archive has too many entries.");
+  if (directoryOffset + directorySize > bytes.length) throw new Error("Archive directory is invalid.");
+  let offset = directoryOffset;
+  let expanded = 0;
+  for (let index = 0; index < entries; index += 1) {
+    if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new Error("Archive directory is malformed.");
+    const compressed = view.getUint32(offset + 20, true);
+    const uncompressed = view.getUint32(offset + 24, true);
+    const nameLength = view.getUint16(offset + 28, true);
+    const extraLength = view.getUint16(offset + 30, true);
+    const commentLength = view.getUint16(offset + 32, true);
+    expanded += uncompressed;
+    if (uncompressed > 8_000_000 || expanded > 20_000_000) throw new Error("Archive expands beyond the 20 MB import limit.");
+    if (compressed > 0 && uncompressed / compressed > 200) throw new Error("Archive compression ratio is unsafe.");
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+}
+
 const CORE: NutrientId[] = ["me", "cp", "ca", "avP", "lys", "met", "mcy", "thr", "trp", "na", "cl"];
 
 export interface ScientificExportRow {
@@ -167,7 +203,7 @@ export async function buildXlsx(result: SolveResult): Promise<Uint8Array> {
 
   const composition = workbook.addWorksheet("Ingredient Composition");
   composition.addRow(["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution"]);
-  for (const row of result.composition) composition.addRow([row.name.en, row.pct, row.kg, row.pricePerKg, row.cost]);
+  for (const row of result.composition) composition.addRow([spreadsheetText(row.name.en), row.pct, row.kg, row.pricePerKg, row.cost]);
 
   const nutrients = workbook.addWorksheet("Nutrient Composition");
   nutrients.addRow(["Nutrient", "Value", "Unit", "Minimum", "Maximum", "Target", "Status", "Deviation"]);
@@ -187,7 +223,7 @@ export async function buildXlsx(result: SolveResult): Promise<Uint8Array> {
 
   const costs = workbook.addWorksheet("Ingredient Costs");
   costs.addRow(["Ingredient", "Inclusion %", "Price per kg", "Cost per kg", "Cost for batch"]);
-  for (const row of result.composition) costs.addRow([row.name.en, row.pct, row.pricePerKg, row.cost, row.cost * result.batchKg]);
+  for (const row of result.composition) costs.addRow([spreadsheetText(row.name.en), row.pct, row.pricePerKg, row.cost, row.cost * result.batchKg]);
   costs.addRow(["Total", 100, "", result.objectivePerKg ?? "", result.verification?.costTotal ?? ""]);
 
   const constraints = workbook.addWorksheet("Nutrient Constraints");
@@ -242,7 +278,9 @@ export async function parseIngredientXlsx(file: File): Promise<{ ingredients: In
   if (file.size > MAX_IMPORT_BYTES) throw new Error("File is larger than 2 MB.");
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(await file.arrayBuffer());
+  const buffer = await file.arrayBuffer();
+  assertZipBudget(buffer);
+  await workbook.xlsx.load(buffer);
   if (workbook.worksheets.length > MAX_SHEETS) throw new Error(`Workbook has more than ${MAX_SHEETS} worksheets.`);
   const sheet = workbook.getWorksheet("Ingredients") ?? workbook.worksheets[0];
   if (!sheet) throw new Error("Workbook has no worksheet.");

@@ -95,7 +95,13 @@ export function parseIngredientsJson(text: string): Ingredient[] {
   const root = parseObject(text);
   if (root.schemaVersion !== INGREDIENT_SCHEMA_VERSION) throw new Error(`Unsupported ingredient schema: ${String(root.schemaVersion)}.`);
   if (!Array.isArray(root.ingredients) || root.ingredients.length === 0 || root.ingredients.length > 500) throw new Error("Ingredient file must contain 1–500 records.");
-  return root.ingredients.map(normalizedIngredient);
+  const ids = new Set<string>();
+  return root.ingredients.map((item) => {
+    const ingredient = normalizedIngredient(item);
+    if (ids.has(ingredient.id)) throw new Error(`Ingredient file contains duplicate ID ${ingredient.id}.`);
+    ids.add(ingredient.id);
+    return ingredient;
+  });
 }
 
 function validateInput(input: unknown): FormulationInput {
@@ -132,9 +138,11 @@ function validateResult(raw: unknown): SolveResult {
   const record = raw as Record<string, unknown>;
   if (!Array.isArray(record.composition) || !Array.isArray(record.nutrients)) throw new Error("Formulation result is malformed.");
   const result = record as unknown as SolveResult;
+  const rawInput = result.input as unknown as Record<string, unknown> | undefined;
+  const hasCompleteInput = rawInput && typeof rawInput === "object" && Array.isArray(rawInput.selections) && Array.isArray(rawInput.constraints);
   return {
     ...result,
-    ...(result.input && typeof result.input === "object" ? { input: validateInput(result.input) } : {}),
+    ...(hasCompleteInput ? { input: validateInput(rawInput) } : {}),
     message: `Imported historical result, not re-verified: ${String(record.message ?? "")}`.slice(0, 2000),
     verification: null,
     scientific: null,

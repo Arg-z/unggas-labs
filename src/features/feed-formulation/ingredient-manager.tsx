@@ -17,7 +17,7 @@ const CATEGORIES: IngredientCategory[] = ["energy", "plant-protein", "animal-pro
 
 function csvEscape(value: string | number): string {
   const text = String(value);
-  return `"${(/^[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 }
 
 export function IngredientManager({ locale }: { locale: Locale }) {
@@ -33,8 +33,8 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   }, []);
 
   async function persist(next: Ingredient[]) {
-    setCustom(next);
     await saveCustomIngredientsAsync(next);
+    setCustom(next);
   }
 
   async function add() {
@@ -116,8 +116,8 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       return;
     }
     const text = await file.text();
-    if (/<\s*script|javascript:/i.test(text)) {
-      setMessage("CSV contains script content and was rejected.");
+    if (/<\s*(script|html|iframe|img|svg|object|embed)\b|on[a-z]+\s*=|javascript:|data:text\/html/i.test(text) || text.trimStart().startsWith("<")) {
+      setMessage("CSV contains markup or script content and was rejected.");
       return;
     }
     const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
@@ -145,7 +145,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g)?.map((cell) => cell.replace(/,$/, "").replace(/^"|"$/g, "").replaceAll('""', '"')) ?? [];
       const record = Object.fromEntries(header.map((key, index) => [key, cells[index] ?? ""]));
       const price = Number(record.price_per_kg);
-      if (!record.name_en?.trim() || /^[=+@]/.test(record.name_en.trim()) || !Number.isFinite(price) || price < 0) {
+      if (!record.name_en?.trim() || /^[=+\-@\t\r]/.test(record.name_en.trim()) || !Number.isFinite(price) || price < 0) {
         rejected += 1;
         continue;
       }
