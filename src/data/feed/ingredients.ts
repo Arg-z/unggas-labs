@@ -1,4 +1,5 @@
 import type { Ingredient } from "@/lib/nutrition/types";
+import { E2E_INGREDIENTS } from "./e2e-fixtures";
 
 /**
  * Compiled reference values, per kg as-fed.
@@ -358,6 +359,7 @@ export const INGREDIENTS: Ingredient[] = [
     datasetVersion: V,
     official: true,
   },
+  ...(process.env.NEXT_PUBLIC_E2E_FIXTURES === "1" ? E2E_INGREDIENTS : []),
 ];
 
 export const INGREDIENT_BY_ID = Object.fromEntries(

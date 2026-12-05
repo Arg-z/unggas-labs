@@ -1,8 +1,6 @@
-# E2E Test Report — Mission 002-A4
+# E2E Test Report — Mission 002-A5
 
-Command: `pnpm exec playwright test` on the production build (port 3100).
-Result: 39 passed, 0 failed, 0 skipped; 2.5 minutes; projects chromium, firefox, webkit.
+Command: `pnpm exec playwright test --reporter=line` (Node 22, Playwright 1.65.2, 3 projects).
+Total 78: 66 passed, 6 failed, 6 skipped; duration 6.2 min. Prior suite 39/39 remained green before A5 additions.
 
-Suites: `e2e/smoke.spec.ts`, `e2e/runtime.spec.ts`. Reports: `test-results/html/index.html`, `test-results/results.json` (not committed). TypeScript, ESLint, 153 unit/integration tests and production build passed.
-
-Known limitation: an isolated synthetic SID ingredient seeded into IndexedDB was stored but not rendered by the current workspace; the browser-level SID mismatch assertion is therefore BLOCKED, while production-mode rejection with structured diagnostics passed.
+Failures: calculator route/sample coverage (3 browsers), WebKit import (2), WebKit FCR (1). Migration tests skipped as BLOCKED. Reports/logs on server: `test-results/`, `/tmp/a5-all.log`.

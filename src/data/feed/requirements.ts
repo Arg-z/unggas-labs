@@ -1,4 +1,5 @@
 import type { NutrientConstraint, NutrientId, RequirementProfile } from "@/lib/nutrition/types";
+import { E2E_PROFILES } from "./e2e-fixtures";
 
 const c = (min?: number, max?: number): NutrientConstraint => ({
   ...(min === undefined ? {} : { min }),
@@ -170,6 +171,7 @@ export const REQUIREMENT_PROFILES: RequirementProfile[] = [
     verificationStatus: "secondary",
     notes: { en: "Reference values only.", id: "Nilai referensi saja." },
   },
+  ...(process.env.NEXT_PUBLIC_E2E_FIXTURES === "1" ? E2E_PROFILES : []),
 ];
 
 export const PROFILE_BY_ID = Object.fromEntries(

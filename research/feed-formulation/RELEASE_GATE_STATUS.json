@@ -1,0 +1,22 @@
+{
+  "commit": "pending",
+  "G06": "PASS",
+  "G08": "BLOCKED",
+  "G11": "PASS",
+  "G12": "PASS",
+  "G13": "PASS",
+  "G14": "PARTIAL",
+  "G17": "PARTIAL",
+  "G18": "PARTIAL",
+  "G19": "PASS",
+  "G20": "PASS",
+  "G21": "PASS",
+  "G01": "FAIL",
+  "G02": "FAIL",
+  "G03": "FAIL",
+  "G04": "FAIL",
+  "G23": "FAIL",
+  "productionEligibleIngredients": 0,
+  "productionEligibleProfiles": 0,
+  "overall": "BLOCKED_NOT_READY"
+}

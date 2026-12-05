@@ -23,7 +23,7 @@ export default defineConfig({
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
   webServer: {
-    command: "pnpm build && pnpm exec next start -H 127.0.0.1 -p 3100",
+    command: "NEXT_PUBLIC_E2E_FIXTURES=1 pnpm build && pnpm exec next start -H 127.0.0.1 -p 3100",
     url: "http://127.0.0.1:3100",
     reuseExistingServer: false,
     timeout: 240_000,
