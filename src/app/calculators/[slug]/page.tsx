@@ -113,7 +113,7 @@ export default async function CalculatorOrCategoryPage({ params }: { params: Pro
       </header>
 
       <div className="mt-8">
-        <CalculatorForm id={calculator.id} locale={locale} />
+        <CalculatorForm id={calculator.slug} locale={locale} />
       </div>
 
       <div className="mt-10 grid gap-6 lg:grid-cols-2">
