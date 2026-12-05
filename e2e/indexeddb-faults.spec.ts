@@ -273,6 +273,46 @@ test("duplicate legacy formulation IDs abort migration without partial writes", 
   expect(saved).toContain("Duplicate");
 });
 
+test("interrupted migration transaction preserves localStorage and retries without duplication", async ({ page }) => {
+  await page.addInitScript(() => {
+    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
+    const original = proto.put;
+    proto.put = function (...args: unknown[]) {
+      if (localStorage.getItem("ul-test-fail-migration") === "1" && (this as IDBObjectStore).name === "formulations") {
+        throw new DOMException("Injected migration failure", "AbortError");
+      }
+      return original.apply(this, args);
+    };
+  });
+  await page.goto("/about");
+  await page.evaluate(({ formulation, ingredient }) => {
+    localStorage.setItem("ul-ff-saved", JSON.stringify([formulation]));
+    localStorage.setItem("ul-ff-custom-ingredients", JSON.stringify([ingredient]));
+    localStorage.setItem("ul-test-fail-migration", "1");
+  }, { formulation: legacyFormulation, ingredient: legacyIngredient });
+
+  await page.goto("/feed-formulation/workspace");
+  await expect(page.locator('[role="alert"]').filter({ hasText: /Injected migration failure|migration/i })).toBeVisible();
+  const failed = await state(page);
+  expect(failed.formulations).toHaveLength(0);
+  expect(failed.ingredients).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem("ul-ff-saved"))).toContain("legacy-formulation-1");
+
+  await page.evaluate(() => localStorage.setItem("ul-test-fail-migration", "0"));
+  await page.reload();
+  await page.getByRole("checkbox", { name: /^Use / }).first().waitFor();
+  const recovered = await state(page);
+  expect(recovered.formulations).toHaveLength(1);
+  expect(recovered.ingredients).toHaveLength(1);
+  expect(recovered.formulations[0]).toEqual(legacyFormulation);
+
+  await page.reload();
+  await page.getByRole("checkbox", { name: /^Use / }).first().waitFor();
+  const repeated = await state(page);
+  expect(repeated.formulations).toHaveLength(1);
+  expect(repeated.ingredients).toHaveLength(1);
+});
+
 test("invalid legacy ingredient values abort migration and preserve localStorage", async ({ page }) => {
   await page.goto("/about");
   await page.evaluate(({ formulation, ingredient }) => {
