@@ -5,8 +5,10 @@ import type {
   IngredientSelection,
   NutrientId,
   RequirementProfile,
+  ScientificValidationResult,
 } from "@/lib/nutrition/types";
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
+import { formatScientificError, validateFormulation } from "@/lib/nutrition/validation-v2";
 
 export interface LpVariable {
   index: number;
@@ -51,6 +53,7 @@ export interface BuiltModel {
   warnings: string[];
   errors: string[];
   profile: RequirementProfile | null;
+  scientific: ScientificValidationResult;
   objective: { costWeight: number; deviationWeight: number; costNormalizer: number };
 }
 
@@ -98,7 +101,12 @@ export function validateSelection(
   return errors;
 }
 
-export function buildModel(input: FormulationInput, catalogue: Ingredient[], options: BuildOptions = {}): BuiltModel {
+export function buildModel(
+  input: FormulationInput,
+  catalogue: Ingredient[],
+  options: BuildOptions = {},
+  profile: RequirementProfile | null = null,
+): BuiltModel {
   const warnings: string[] = [];
   const errors: string[] = [];
   const byId = Object.fromEntries(catalogue.map((ingredient) => [ingredient.id, ingredient]));
@@ -107,6 +115,10 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[], opt
   if (!Number.isFinite(input.batchKg) || input.batchKg <= 0) {
     errors.push("Batch weight must be a finite, positive mass.");
   }
+
+  const scientific = validateFormulation(input, catalogue, profile);
+  for (const error of scientific.errors) errors.push(formatScientificError(error));
+  for (const warning of scientific.warnings) warnings.push(warning);
 
   const enabled = input.selections.filter((selection) => selection.enabled);
   if (enabled.length === 0) errors.push("Select at least one ingredient.");
@@ -250,7 +262,9 @@ variables.push({
     }
     const rowCoefficients = zeros.slice();
     for (const variable of ingredientVariables) {
-      const value = ingredients[variable.index].nutrients[constraint.nutrientId];
+      const ingredient = ingredients[variable.index];
+      const normalized = scientific.normalized[`${ingredient.id}:${constraint.nutrientId}`];
+      const value = normalized ?? ingredient.nutrients[constraint.nutrientId];
       if (value === null || value === undefined) {
         errors.push(`${ingredients[variable.index].name.en}: no ${NUTRIENT_BY_ID[constraint.nutrientId].short} value. Disable the ingredient or remove the constraint.`);
       } else {
@@ -274,7 +288,9 @@ variables.push({
     const plus = zeros.slice();
     const minus = zeros.slice();
     for (const variable of ingredientVariables) {
-      const value = ingredients[variable.index].nutrients[constraint.nutrientId];
+      const ingredient = ingredients[variable.index];
+      const normalized = scientific.normalized[`${ingredient.id}:${constraint.nutrientId}`];
+      const value = normalized ?? ingredient.nutrients[constraint.nutrientId];
       if (value === null || value === undefined) {
         errors.push(`${ingredients[variable.index].name.en}: no ${NUTRIENT_BY_ID[constraint.nutrientId].short} value for a soft target.`);
         continue;
@@ -325,7 +341,8 @@ variables.push({
     rows,
     warnings,
     errors,
-    profile: null,
+    profile,
+    scientific,
     objective,
   };
 }
@@ -336,7 +353,7 @@ export function buildModelFromProfile(
   profile: RequirementProfile | null,
   options: BuildOptions = {},
 ): BuiltModel {
-  return { ...buildModel(input, catalogue, options), profile };
+  return buildModel(input, catalogue, options, profile);
 }
 
 export function defaultConstraintsForProfile(profile: RequirementProfile | null): ConstraintSetting[] {

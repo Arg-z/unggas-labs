@@ -2,9 +2,44 @@ import type { Ingredient, SolveResult, NutrientId } from "@/lib/nutrition/types"
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { canonicalToDisplay, formatMoney, formatNumber } from "@/lib/nutrition/conversions";
 import { FEED_REFERENCES } from "@/data/feed/references";
+import { LEGACY_NUTRIENT_MAP } from "@/lib/nutrition/migration-v2";
+import { getNutrientV2 } from "@/lib/nutrition/registry-v2";
 
 const MAX_IMPORT_BYTES = 2_000_000;
 const CORE: NutrientId[] = ["me", "cp", "ca", "avP", "lys", "met", "mcy", "thr", "trp", "na", "cl"];
+
+export interface ScientificExportRow {
+  field: string;
+  value: string;
+}
+
+/** Scientific identity and eligibility metadata attached to every export. */
+export function scientificExportRows(result: SolveResult): ScientificExportRow[] {
+  const rows: ScientificExportRow[] = [
+    { field: "nutrientRegistryVersion", value: result.scientific?.registryVersion ?? "2.0.0" },
+    { field: "validationMode", value: result.scientific?.mode ?? "unknown" },
+    { field: "scientificValidation", value: result.scientific?.ok ? "passed" : "blocked or unverified" },
+    { field: "eligibleCoefficients", value: `${result.scientific?.eligibleCoefficients ?? 0}/${result.scientific?.totalCoefficients ?? 0}` },
+    { field: "optimizationResultStatus", value: result.status },
+    { field: "datasetVersion", value: result.input.profileId ? `profile:${result.input.profileId}` : "custom-constraints" },
+  ];
+  const seen = new Set<string>();
+  for (const check of result.scientific?.checks ?? []) {
+    if (seen.has(check.nutrientId)) continue;
+    seen.add(check.nutrientId);
+    const mapping = LEGACY_NUTRIENT_MAP[check.nutrientId];
+    const definition = check.nutrientIdV2 ? getNutrientV2(check.nutrientIdV2) : null;
+    rows.push(
+      { field: `nutrient.${check.nutrientId}.canonicalId`, value: check.nutrientIdV2 ?? "unmapped" },
+      { field: `nutrient.${check.nutrientId}.scientificName`, value: definition?.scientificName ?? "unresolved" },
+      { field: `nutrient.${check.nutrientId}.basis`, value: definition?.basis ?? "as_fed" },
+      { field: `nutrient.${check.nutrientId}.legacyMapping`, value: mapping?.status ?? "UNMAPPED" },
+      { field: `nutrient.${check.nutrientId}.productionEligible`, value: String(check.productionEligible) },
+    );
+  }
+  rows.push({ field: "scientificLimitations", value: "Draft values may be secondary. Production eligibility is decided per coefficient; a solved LP is not a production release." });
+  return rows;
+}
 
 function safeText(value: string): string {
   return value.replace(/[^\x20-\x7E]/g, " ");
@@ -87,6 +122,8 @@ export async function buildPdf(result: SolveResult): Promise<Uint8Array> {
   if (result.stages?.length) line(`Stages: ${result.stages.map((stage) => `${stage.name}=${stage.status}`).join(", ")}`);
   line("Constraint set: " + result.input.constraints.filter((item) => item.enabled).map((item) => `${NUTRIENT_BY_ID[item.nutrientId].short}${item.hard ? "-hard" : "-soft"}`).join(", "));
   rule();
+  line("Scientific registry metadata", { bold: true, size: 13 });
+  for (const row of scientificExportRows(result)) line(`${row.field}: ${row.value}`);
 
   line("Scientific references", { bold: true, size: 13 });
   for (const reference of FEED_REFERENCES) line(`[${reference.id}] ${reference.authors} (${reference.year}). ${reference.title}. ${reference.source}.${reference.url ? ` ${reference.url}` : ""}`);
@@ -181,6 +218,7 @@ export async function buildXlsx(result: SolveResult): Promise<Uint8Array> {
   metadata.addRow(["Timing ms", result.timingMs]);
   metadata.addRow(["Stages", result.stages?.map((stage) => `${stage.name}:${stage.status}`).join(", ") ?? ""]);
   metadata.addRow(["Disclaimer", "Calculated result. Verify data and consult a qualified poultry nutritionist."]);
+  for (const row of scientificExportRows(result)) metadata.addRow([row.field, row.value]);
 
   const buffer = await workbook.xlsx.writeBuffer();
   return new Uint8Array(buffer);

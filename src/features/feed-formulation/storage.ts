@@ -1,6 +1,7 @@
 import type { FormulationInput, Ingredient, SolveResult } from "@/lib/nutrition/types";
 import { INGREDIENTS } from "@/data/feed/ingredients";
 import { PROFILE_BY_ID } from "@/data/feed/requirements";
+import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
 
 const SAVED_KEY = "ul-ff-saved";
 const CUSTOM_KEY = "ul-ff-custom-ingredients";
@@ -11,6 +12,7 @@ export interface SavedFormulation {
   name: string;
   createdAt: string;
   updatedAt: string;
+  schemaVersion?: string;
   input: FormulationInput;
   result: SolveResult;
 }
@@ -38,7 +40,8 @@ function write(key: string, value: unknown): boolean {
 
 export function loadSaved(): SavedFormulation[] {
   const value = read<SavedFormulation[]>(SAVED_KEY, []);
-  return Array.isArray(value) ? value : [];
+  if (!Array.isArray(value)) return [];
+  return value.map((record) => stampLegacyWorkflow(record).record);
 }
 
 export function saveFormulation(input: FormulationInput, result: SolveResult): SavedFormulation | null {

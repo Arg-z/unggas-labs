@@ -1,5 +1,6 @@
 import type { BuiltModel } from "./model";
 import type { VerificationReport } from "@/lib/nutrition/types";
+import { formatScientificError } from "@/lib/nutrition/validation-v2";
 
 const TOLERANCE = 1e-6;
 
@@ -8,6 +9,10 @@ export function verifySolution(model: BuiltModel, fractions: number[], batchKg: 
   const inclusionViolations: string[] = [];
   let costPerKg = 0;
   let mass = 0;
+
+  for (const error of model.scientific.errors) {
+    nutrientViolations.push(`Scientific validation: ${formatScientificError(error)}`);
+  }
 
   for (const variable of model.ingredientVariables) {
     const value = fractions[variable.index];
@@ -47,6 +52,7 @@ export function verifySolution(model: BuiltModel, fractions: number[], batchKg: 
     nutrientViolations,
     inclusionViolations,
     passed: nutrientViolations.length === 0 && inclusionViolations.length === 0,
+    scientific: model.scientific,
   };
   return report;
 }

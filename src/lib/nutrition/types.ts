@@ -52,6 +52,31 @@ export type DataQuality =
 
 export type VerificationStatus = "verified" | "secondary" | "unverified";
 
+/**
+ * Optional V2 metadata. Legacy records omit it and are therefore treated as
+ * scientifically ambiguous (ME unspecified, total amino acids, license unresolved).
+ */
+export interface ScientificMetadata {
+  licenseStatus?:
+    | "OPEN_COMMERCIAL"
+    | "OPEN_NONCOMMERCIAL"
+    | "ATTRIBUTION_REQUIRED"
+    | "PERMISSION_REQUIRED"
+    | "REDISTRIBUTION_RESTRICTED"
+    | "PUBLIC_DOMAIN_CONFIRMED"
+    | "LICENSE_UNRESOLVED";
+  sourceId?: string;
+  sourceUrl?: string;
+  analyticalMethod?: string;
+  dryMatterGPerKg?: number | null;
+  /** Explicit V2 definition per legacy nutrient id. Absent means the documented legacy mapping. */
+  nutrientDefinitionsV2?: Partial<Record<NutrientId, string>>;
+  /** Explicit V2 unit per legacy nutrient id. Absent means the legacy canonical unit. */
+  nutrientUnitsV2?: Partial<Record<NutrientId, "kcal/kg" | "MJ/kg" | "g/kg" | "mg/kg" | "ug/kg" | "%" | "ppm">>;
+  /** Explicit V2 basis per legacy nutrient id. Absent means as-fed. */
+  nutrientBasesV2?: Partial<Record<NutrientId, "as_fed" | "dry_matter">>;
+}
+
 export interface Ingredient {
   id: string;
   name: { en: string; id: string };
@@ -60,6 +85,7 @@ export interface Ingredient {
   scientificName?: string;
   processing?: string;
   nutrients: Partial<Record<NutrientId, number | null>>;
+  scientific?: ScientificMetadata;
   /** Editable planning price, as-fed. Not a market quote. */
   pricePerKg: number;
   currency: "IDR";
@@ -90,6 +116,7 @@ export interface RequirementProfile {
   ageRange: { en: string; id: string };
   /** Canonical units: ME kcal/kg, all other nutrients g/kg as-fed. */
   constraints: Partial<Record<NutrientId, NutrientConstraint>>;
+  scientific?: ScientificMetadata;
   sourceRef: string;
   sourceDetail: string;
   version: string;
@@ -196,6 +223,48 @@ export interface VerificationReport {
   nutrientViolations: string[];
   inclusionViolations: string[];
   passed: boolean;
+  scientific?: ScientificValidationResult;
+}
+
+export interface ScientificValidationError {
+  code: string;
+  nutrientId: NutrientId;
+  nutrientIdV2: string | null;
+  ingredientId?: string;
+  expectedDefinition: string;
+  actualDefinition: string;
+  expectedUnit: string;
+  actualUnit: string;
+  expectedBasis: string;
+  actualBasis: string;
+  explanation: string;
+  correctiveAction: string;
+  productionOnly: boolean;
+}
+
+export interface ScientificCheck {
+  ingredientId: string;
+  nutrientId: NutrientId;
+  nutrientIdV2: string | null;
+  status: string;
+  compatible: boolean;
+  coefficientValue: number | null;
+  requirementValue: number | null;
+  productionEligible: boolean;
+  message: string;
+}
+
+export interface ScientificValidationResult {
+  ok: boolean;
+  mode: "draft" | "production";
+  registryVersion: "2.0.0";
+  errors: ScientificValidationError[];
+  warnings: string[];
+  checks: ScientificCheck[];
+  /** Normalized coefficient values keyed by `ingredientId:nutrientId`. */
+  normalized: Record<string, number>;
+  eligibleCoefficients: number;
+  totalCoefficients: number;
 }
 
 export interface DualInfo {
@@ -222,4 +291,5 @@ export interface SolveResult {
   };
   batchKg: number;
   input: FormulationInput;
+  scientific?: ScientificValidationResult | null;
 }

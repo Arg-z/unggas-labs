@@ -334,6 +334,18 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
             </div>
             {toast ? <p className="mt-2 text-xs text-accent">{toast}</p> : null}
             <p className="mt-3 text-sm leading-relaxed text-muted">{result.message}</p>
+          {result.scientific && result.scientific.errors.length > 0 ? (
+            <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+              <p className="font-semibold text-amber-800">Scientific validation blocked this formulation</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-amber-900">
+                {result.scientific.errors.slice(0, 8).map((error, index) => (
+                  <li key={`${error.code}-${error.nutrientId}-${error.ingredientId ?? index}`}>
+                    <span className="font-mono text-xs">{error.code}</span> {error.explanation} {error.correctiveAction}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
             {result.verification ? (
               <div className="mt-4 grid gap-2 sm:grid-cols-4">
                 <div className="rounded-md border border-line p-3"><p className="text-xs text-muted">Cost / kg</p><p className="font-mono text-lg font-semibold">{formatMoney(result.verification.costPerKg)}</p></div>

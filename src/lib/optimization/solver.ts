@@ -14,6 +14,7 @@ import { canonicalToDisplay } from "@/lib/nutrition/conversions";
 import { buildModel, type BuiltModel } from "./model";
 import { toLp } from "./lp";
 import { verifySolution } from "./verify";
+import { formatScientificError, validateFormulation } from "@/lib/nutrition/validation-v2";
 
 interface HighsColumn {
   Primal?: number;
@@ -103,9 +104,29 @@ function nutrientRowsFromLines(
 function manualResult(
   input: FormulationInput,
   catalogue: Ingredient[],
-  _profile: RequirementProfile | null,
+  profile: RequirementProfile | null,
   started: number,
 ): SolveResult {
+  const scientific = validateFormulation(input, catalogue, profile);
+  if (!scientific.ok) {
+    return {
+      status: "invalid-model",
+      message: "Scientific validation blocked the manual formulation.",
+      objectivePerKg: null,
+      composition: [],
+      nutrients: [],
+      verification: null,
+      diagnostics: scientific.errors.map(formatScientificError),
+      duals: null,
+      solver: { name: "manual", version: "1.0.0", wasm: false },
+      stages: [{ name: "scientific-validation", status: "invalid-model", objective: null }],
+      timingMs: performance.now() - started,
+      model: { variables: 0, constraints: 0, nonZeros: 0 },
+      batchKg: input.batchKg,
+      input,
+      scientific,
+    };
+  }
   const byId = Object.fromEntries(catalogue.map((ingredient) => [ingredient.id, ingredient]));
   const lines = input.selections
     .filter((selection) => selection.enabled)
@@ -155,6 +176,7 @@ function manualResult(
     model: { variables: lines.length, constraints: input.constraints.filter((item) => item.enabled).length, nonZeros: 0 },
     batchKg: input.batchKg,
     input,
+    scientific,
   };
 }
 
@@ -203,6 +225,7 @@ function failure(
     model: { variables: model.variables.length, constraints: model.rows.length, nonZeros: 0 },
     batchKg: input.batchKg,
     input,
+    scientific: model.scientific,
   };
 }
 
@@ -214,7 +237,7 @@ export async function solveFormulation(
   const started = performance.now();
   if (input.mode === "manual") return manualResult(input, catalogue, profile, started);
 
-  const costModel = buildModel(input, catalogue, { lexStage: "cost" });
+  const costModel = buildModel(input, catalogue, { lexStage: "cost" }, profile);
   if (costModel.errors.length > 0) {
     return failure("invalid-model", "The model is invalid. Fix the listed input errors before solving.", costModel.errors, { name: "HiGHS", version: "unknown", wasm: true }, costModel, started, input);
   }
@@ -244,7 +267,7 @@ export async function solveFormulation(
     }
     const costOptimum = raw.ObjectiveValue ?? 0;
     const cap = costOptimum + 1e-8 * Math.max(1, Math.abs(costOptimum));
-    model = buildModel(input, catalogue, { lexStage: "deviation", costCap: cap });
+    model = buildModel(input, catalogue, { lexStage: "deviation", costCap: cap }, profile);
     if (model.errors.length > 0) {
       return failure("invalid-model", "The target-deviation stage is invalid.", model.errors, solver, model, started, input, stages);
     }
@@ -336,6 +359,7 @@ export async function solveFormulation(
     },
     batchKg: input.batchKg,
     input,
+    scientific: model.scientific,
   };
 }
 

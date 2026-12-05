@@ -1,6 +1,7 @@
 import type { FormulationInput, Ingredient, RequirementProfile, SolveResult } from "@/lib/nutrition/types";
 import { solveFormulation } from "@/lib/optimization/solver";
 import { runSensitivity, type SensitivityReport } from "@/lib/optimization/sensitivity";
+import { inspectWorkerPayload } from "@/lib/nutrition/validation-v2";
 
 export type WorkerRequest =
   | { id: string; action: "solve"; input: FormulationInput; catalogue: Ingredient[]; profile: RequirementProfile | null }
@@ -19,6 +20,11 @@ const ctx = self as unknown as {
 ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const request = event.data;
   try {
+    const invalid = inspectWorkerPayload(request);
+    if (invalid) {
+      ctx.postMessage({ id: request.id, ok: false, error: invalid } as WorkerResponse);
+      return;
+    }
     const result =
       request.action === "solve"
         ? await solveFormulation(request.input, request.catalogue, request.profile)

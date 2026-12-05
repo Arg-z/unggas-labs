@@ -1,5 +1,6 @@
 import type { FormulationInput, Ingredient, SolveResult } from "@/lib/nutrition/types";
 import { INGREDIENTS } from "@/data/feed/ingredients";
+import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
 
 const DB_NAME = "unggaslabs-feed";
 const DB_VERSION = 1;
@@ -13,6 +14,7 @@ export interface SavedFormulation {
   name: string;
   createdAt: string;
   updatedAt: string;
+  schemaVersion?: string;
   input: FormulationInput;
   result: SolveResult;
 }
@@ -157,7 +159,9 @@ export async function initFeedStorage(): Promise<void> {
 }
 
 export async function loadSavedAsync(): Promise<SavedFormulation[]> {
-  return (await getAll<SavedFormulation>("formulations")).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return (await getAll<SavedFormulation>("formulations"))
+    .map((record) => stampLegacyWorkflow(record).record)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function saveFormulationAsync(input: FormulationInput, result: SolveResult): Promise<SavedFormulation> {

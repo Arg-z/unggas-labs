@@ -2,6 +2,16 @@ import type { Ingredient, NutrientId, RequirementProfile } from "./types";
 import type { NutrientIdV2, UnitV2 } from "./registry-v2";
 import { getNutrientV2 } from "./registry-v2";
 
+export const CURRENT_SCHEMA_VERSION = "2.0.0" as const;
+
+/** Idempotent workflow migration stamp. Values, provenance and results are never rewritten. */
+export function stampLegacyWorkflow<T extends { schemaVersion?: string }>(
+  record: T,
+): { record: T; migrated: boolean } {
+  if (record.schemaVersion === CURRENT_SCHEMA_VERSION) return { record, migrated: false };
+  return { record: { ...record, schemaVersion: CURRENT_SCHEMA_VERSION }, migrated: true };
+}
+
 export type LegacyMigrationStatus = "MAPPED" | "AMBIGUOUS" | "UNMAPPED";
 
 export interface LegacyNutrientMigration {
