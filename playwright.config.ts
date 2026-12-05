@@ -9,7 +9,7 @@ export default defineConfig({
   retries: 0,
   reporter: [
     ["list"],
-    ["html", { outputFolder: "test-results/html", open: "never" }],
+    ["html", { outputFolder: "playwright-report", open: "never" }],
     ["json", { outputFile: "test-results/results.json" }],
   ],
   use: {

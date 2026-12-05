@@ -194,8 +194,14 @@ async function openDataManagement(page: Page) {
 async function seed(page: Page, data: Record<string, Record<string, unknown>[]>) {
   await page.evaluate(async ({ dbName, data }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(dbName);
+      const request = indexedDB.open(dbName, 2);
       request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => {
+        const upgraded = request.result;
+        for (const store of ["formulations", "history", "ingredients", "profiles", "prices", "preferences", "metadata"]) {
+          if (!upgraded.objectStoreNames.contains(store)) upgraded.createObjectStore(store, { keyPath: store === "preferences" || store === "metadata" ? "key" : "id" });
+        }
+      };
       request.onsuccess = () => resolve(request.result);
     });
     const stores = Object.keys(data).filter((key) => data[key]?.length);
@@ -254,7 +260,186 @@ async function uploadBackup(page: Page, payload: unknown) {
 async function restoreMerge(page: Page, payload: unknown) {
   await uploadBackup(page, payload);
   await page.getByRole("button", { name: "Restore merge" }).click();
-  await expect(page.getByText(/Restored /)).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(/Restored /);
+}
+
+async function uploadText(page: Page, text: string) {
+  await openDataManagement(page);
+  await page.getByLabel("Restore backup JSON").setInputFiles({
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(text),
+  });
+}
+
+function baselineSeed() {
+  const existingIngredient = ingredient("existing-ing", "Existing Ingredient", 100);
+  const existingProfile = profile("existing-prof", "Existing Profile", 18);
+  const existingForm = formulationRecord("existing-form", "Existing Formula", "existing-ing", "existing-prof");
+  return {
+    ingredients: [existingIngredient],
+    profiles: [existingProfile],
+    prices: [priceRecord("existing-price", "existing-ing", 100, { source: "existing" })],
+    formulations: [existingForm],
+    history: [historyRecord("existing-hist", "existing-form", existingForm)],
+  };
+}
+
+type FaultEvent = { event: string; store?: string; tx?: string; t: number };
+type FaultLog = { events: FaultEvent[]; counts: Record<string, number> };
+
+async function installFaultInjection(page: Page, targetStore: string) {
+  await page.evaluate((storeName) => {
+    const scope = window as unknown as {
+      __faultLog?: FaultLog;
+      __faultRestore?: () => void;
+    };
+    let sequence = 0;
+    const txIds = new WeakMap<IDBTransaction, string>();
+    const log = (event: string, store?: string, tx?: string) => scope.__faultLog?.events.push({ event, store, tx, t: performance.now() });
+    scope.__faultLog = { events: [], counts: {} };
+    const originalPut = IDBObjectStore.prototype.put;
+    const originalDelete = IDBObjectStore.prototype.delete;
+    const originalClear = IDBObjectStore.prototype.clear;
+    const originalTransaction = IDBDatabase.prototype.transaction;
+    scope.__faultRestore = () => {
+      IDBObjectStore.prototype.put = originalPut;
+      IDBObjectStore.prototype.delete = originalDelete;
+      IDBObjectStore.prototype.clear = originalClear;
+      IDBDatabase.prototype.transaction = originalTransaction;
+    };
+    (IDBDatabase.prototype as unknown as Record<string, unknown>).transaction = function (this: IDBDatabase, ...args: unknown[]) {
+      const tx = (originalTransaction as (...a: unknown[]) => IDBTransaction).apply(this, args);
+      const txId = String(++sequence);
+      txIds.set(tx, txId);
+      log("transaction-created", Array.from(tx.objectStoreNames).join(","), txId);
+      tx.addEventListener("abort", () => log("transaction-abort", undefined, txId));
+      tx.addEventListener("complete", () => log("transaction-complete", undefined, txId));
+      return tx;
+    };
+    const patch = (method: "put" | "delete" | "clear") => {
+      const original = { put: originalPut, delete: originalDelete, clear: originalClear }[method];
+      (IDBObjectStore.prototype as unknown as Record<string, unknown>)[method] = function (this: IDBObjectStore, ...args: unknown[]) {
+        const key = `${this.name}.${method}`;
+        const logfile = scope.__faultLog;
+        if (logfile) logfile.counts[key] = (logfile.counts[key] ?? 0) + 1;
+        const txId = txIds.get(this.transaction);
+        log(method, this.name, txId);
+        if (method === "put" && this.name === storeName) {
+          log("fault-injected", this.name, txId);
+          throw new DOMException("Injected restore failure", "QuotaExceededError");
+        }
+        const request = (original as (...a: unknown[]) => IDBRequest).apply(this, args);
+        request.addEventListener("success", () => log("request-success", this.name, txId));
+        log("request-issued", this.name, txId);
+        return request;
+      };
+    };
+    patch("put");
+    patch("delete");
+    patch("clear");
+  }, targetStore);
+}
+
+/**
+ * Genuine asynchronous failure: the target store's put is replaced by two
+ * `add` requests with the same key. Earlier writes in the same transaction
+ * succeed, then the second add raises ConstraintError and the browser aborts
+ * the transaction before commit.
+ */
+async function installAsyncConstraintFault(page: Page, targetStore: string) {
+  await page.evaluate((storeName) => {
+    const scope = window as unknown as {
+      __faultLog?: FaultLog;
+      __faultRestore?: () => void;
+    };
+    let sequence = 0;
+    const txIds = new WeakMap<IDBTransaction, string>();
+    const log = (event: string, store?: string, tx?: string) => scope.__faultLog?.events.push({ event, store, tx, t: performance.now() });
+    scope.__faultLog = { events: [], counts: {} };
+    const originalPut = IDBObjectStore.prototype.put;
+    const originalDelete = IDBObjectStore.prototype.delete;
+    const originalClear = IDBObjectStore.prototype.clear;
+    const originalTransaction = IDBDatabase.prototype.transaction;
+    scope.__faultRestore = () => {
+      IDBObjectStore.prototype.put = originalPut;
+      IDBObjectStore.prototype.delete = originalDelete;
+      IDBObjectStore.prototype.clear = originalClear;
+      IDBDatabase.prototype.transaction = originalTransaction;
+    };
+    (IDBDatabase.prototype as unknown as Record<string, unknown>).transaction = function (this: IDBDatabase, ...args: unknown[]) {
+      const tx = (originalTransaction as (...a: unknown[]) => IDBTransaction).apply(this, args);
+      const txId = String(++sequence);
+      txIds.set(tx, txId);
+      log("transaction-created", Array.from(tx.objectStoreNames).join(","), txId);
+      tx.addEventListener("abort", () => log("transaction-abort", undefined, txId));
+      tx.addEventListener("complete", () => log("transaction-complete", undefined, txId));
+      return tx;
+    };
+    const patch = (method: "put" | "delete" | "clear") => {
+      const original = { put: originalPut, delete: originalDelete, clear: originalClear }[method];
+      (IDBObjectStore.prototype as unknown as Record<string, unknown>)[method] = function (this: IDBObjectStore, ...args: unknown[]) {
+        const key = `${this.name}.${method}`;
+        const logfile = scope.__faultLog;
+        if (logfile) logfile.counts[key] = (logfile.counts[key] ?? 0) + 1;
+        const txId = txIds.get(this.transaction);
+        log(method, this.name, txId);
+        if (method === "put" && this.name === storeName) {
+          log("fault-injected", this.name, txId);
+          const add = IDBObjectStore.prototype.add.bind(this) as (...a: unknown[]) => IDBRequest;
+          const first = add(args[0]);
+          first.addEventListener("success", () => log("request-success", this.name, txId));
+          const second = add(args[0]);
+          second.addEventListener("error", () => log("fault-request-error", this.name, txId));
+          return first;
+        }
+        const request = (original as (...a: unknown[]) => IDBRequest).apply(this, args);
+        request.addEventListener("success", () => log("request-success", this.name, txId));
+        log("request-issued", this.name, txId);
+        return request;
+      };
+    };
+    patch("put");
+    patch("delete");
+    patch("clear");
+  }, targetStore);
+}
+
+async function readFaultLog(page: Page): Promise<FaultLog> {
+  return page.evaluate(() => (window as unknown as { __faultLog: FaultLog }).__faultLog);
+}
+
+function eventIndex(log: FaultLog, event: string): number {
+  return log.events.findIndex((entry) => entry.event === event);
+}
+
+function successCount(log: FaultLog, store: string): number {
+  return log.events.filter((entry) => entry.event === "request-success" && entry.store === store).length;
+}
+
+function transactionCompletes(log: FaultLog, txId: string): boolean {
+  return log.events.some((entry) => entry.event === "transaction-complete" && entry.tx === txId);
+}
+
+function transactionIndex(log: FaultLog, event: string, txId: string): number {
+  return log.events.findIndex((entry) => entry.event === event && entry.tx === txId);
+}
+
+function assertAllReferencesResolve(stored: State) {
+  const ingredientIds = new Set(stored.ingredients.map((item) => item.id));
+  const profileIds = new Set(stored.profiles.map((item) => item.id));
+  for (const formulation of stored.formulations) {
+    for (const selection of formulation.input.selections) expect(ingredientIds.has(selection.ingredientId)).toBe(true);
+    for (const row of formulation.result.composition ?? []) expect(ingredientIds.has(row.ingredientId)).toBe(true);
+    if (formulation.input.profileId) expect(profileIds.has(formulation.input.profileId)).toBe(true);
+  }
+  for (const price of stored.prices) expect(ingredientIds.has(price.ingredientId)).toBe(true);
+}
+
+async function chooseReplace(page: Page) {
+  await page.getByRole("radio", { name: /Replace existing/ }).check();
+  await page.getByRole("button", { name: "Restore (replace)" }).click();
+  await expect(page.getByRole("status")).toContainText(/Confirm replacement to overwrite/i);
 }
 
 function byId<T extends { id: string }>(items: T[], id: string): T | undefined {
@@ -492,110 +677,296 @@ test("duplicate backup import does not overwrite formulations or histories", asy
   expect(restored(stored.ingredients, "ing-a")).toBeTruthy();
 });
 
-test("replace requires confirmation, cancel preserves data and rollback preserves original stores", async ({ page }) => {
+test("replacement requires explicit confirmation and cancel preserves data", async ({ page }) => {
   await openDataManagement(page);
-  await seed(page, {
-    ingredients: [ingredient("existing-ing", "Existing Ingredient", 100)],
-    formulations: [formulationRecord("existing-form", "Existing Formula", "existing-ing", null)],
-  });
+  await seed(page, baselineSeed());
+  const before = await state(page);
+  const incomingForm = formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", "incoming-prof");
   const payload = backup({
     ingredients: [ingredient("incoming-ing", "Incoming Ingredient", 900)],
-    formulations: [formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", null)],
-  });
-
-  await uploadBackup(page, payload);
-  await page.getByRole("button", { name: "Restore (replace)" }).click();
-  await expect(page.getByText(/Confirm replacement to overwrite/i)).toBeVisible();
-  await page.reload();
-  let stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeTruthy();
-  expect(byId(stored.formulations, "incoming-form")).toBeUndefined();
-
-  await uploadBackup(page, payload);
-  await page.getByRole("button", { name: "Restore (replace)" }).click();
-  await page.evaluate(() => {
-    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
-    (window as unknown as { __originalPut?: typeof proto.put }).__originalPut = proto.put;
-    proto.put = function (...args: unknown[]) {
-      if ((this as IDBObjectStore).name === "prices") throw new DOMException("Injected restore failure", "QuotaExceededError");
-      return (window as unknown as { __originalPut: typeof proto.put }).__originalPut.apply(this, args);
-    };
-  });
-  await page.getByRole("button", { name: "Confirm replacement" }).click();
-  await expect(page.getByText(/Restore failed|existing data was preserved/i)).toBeVisible();
-  stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeTruthy();
-  expect(byId(stored.ingredients, "existing-ing")).toBeTruthy();
-  expect(byId(stored.formulations, "incoming-form")).toBeUndefined();
-
-  await page.evaluate(() => {
-    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
-    proto.put = (window as unknown as { __originalPut: typeof proto.put }).__originalPut;
-  });
-  await page.getByRole("button", { name: "Confirm replacement" }).click();
-  await expect(page.getByText(/Restored /)).toBeVisible();
-  stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeUndefined();
-  expect(byId(stored.formulations, "incoming-form")).toBeTruthy();
-});
-
-test("merge rollback preserves existing data and a later valid restore succeeds", async ({ page }) => {
-  await openDataManagement(page);
-  await seed(page, {
-    ingredients: [ingredient("existing-ing", "Existing Ingredient", 100)],
-    formulations: [formulationRecord("existing-form", "Existing Formula", "existing-ing", null)],
-  });
-  const payload = backup({
-    ingredients: [ingredient("incoming-ing", "Incoming Ingredient", 900)],
-    formulations: [formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", null)],
+    profiles: [profile("incoming-prof", "Incoming Profile", 16)],
     prices: [priceRecord("incoming-price", "incoming-ing", 900)],
+    formulations: [incomingForm],
+    history: [historyRecord("incoming-hist", "incoming-form", incomingForm)],
   });
+
+  // Preview defaults to merge; replacement cannot be armed without selecting it.
   await uploadBackup(page, payload);
-  await page.evaluate(() => {
-    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
-    (window as unknown as { __originalPut?: typeof proto.put }).__originalPut = proto.put;
-    proto.put = function (...args: unknown[]) {
-      if ((this as IDBObjectStore).name === "prices") throw new DOMException("Injected restore failure", "QuotaExceededError");
-      return (window as unknown as { __originalPut: typeof proto.put }).__originalPut.apply(this, args);
-    };
-  });
-  await page.getByRole("button", { name: "Restore merge" }).click();
-  await expect(page.getByText(/Restore failed|existing data was preserved/i)).toBeVisible();
-  let stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeTruthy();
-  expect(byId(stored.formulations, "incoming-form")).toBeUndefined();
-  expect(byId(stored.ingredients, "incoming-ing")).toBeUndefined();
+  await expect(page.getByRole("radio", { name: /Replace existing/ })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Restore merge" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore (replace)" })).toHaveCount(0);
 
-  await page.evaluate(() => {
-    const proto = IDBObjectStore.prototype as unknown as { put: (...args: unknown[]) => IDBRequest };
-    proto.put = (window as unknown as { __originalPut: typeof proto.put }).__originalPut;
-  });
-  await page.getByRole("button", { name: "Restore merge" }).click();
-  await expect(page.getByText(/Restored /)).toBeVisible();
-  stored = await state(page);
-  expect(byId(stored.formulations, "incoming-form")).toBeTruthy();
+  await chooseReplace(page);
+  await expect(page.getByRole("button", { name: "Confirm replacement" })).toBeVisible();
+  expect(await state(page)).toEqual(before);
+
+  // Cancel the armed confirmation by leaving the page; nothing may be written.
+  await page.reload();
+  await page.getByText("Current local data").waitFor();
+  expect(await state(page)).toEqual(before);
+
+  await uploadBackup(page, payload);
+  await chooseReplace(page);
+  await page.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(page.getByRole("status")).toContainText(/Restored /);
+  const after = await state(page);
+  expect(byId(after.formulations, "existing-form")).toBeUndefined();
+  expect(byId(after.ingredients, "existing-ing")).toBeUndefined();
+  expect(byId(after.formulations, "incoming-form")).toBeTruthy();
+  expect(byId(after.ingredients, "incoming-ing")).toBeTruthy();
+  expect(after.history.map((row) => row.id)).toContain("incoming-hist");
+  assertAllReferencesResolve(after);
 });
 
-test("invalid schema and dangling references are rejected without partial writes", async ({ page }) => {
+test("merge rollback aborts a synchronous failure and preserves every store", async ({ page }) => {
   await openDataManagement(page);
-  await seed(page, {
-    ingredients: [ingredient("existing-ing", "Existing Ingredient", 100)],
-    formulations: [formulationRecord("existing-form", "Existing Formula", "existing-ing", null)],
+  await seed(page, baselineSeed());
+  const before = await state(page);
+  const incomingForm = formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", "incoming-prof");
+  const payload = backup({
+    ingredients: [ingredient("incoming-ing", "Incoming Ingredient", 900)],
+    profiles: [profile("incoming-prof", "Incoming Profile", 16)],
+    prices: [priceRecord("incoming-price", "incoming-ing", 900)],
+    formulations: [incomingForm],
+    history: [historyRecord("incoming-hist", "incoming-form", incomingForm)],
   });
 
-  await uploadBackup(page, { schemaVersion: "invalid", data: {} });
-  await expect(page.getByText(/Unsupported backup schema/i)).toBeVisible();
-  let stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeTruthy();
-
-  await uploadBackup(page, backup({
-    ingredients: [ingredient("ing-a", "Ingredient A", 900)],
-    formulations: [formulationRecord("dangling-form", "Dangling Formula", "missing-ing", null)],
-  }));
+  await uploadBackup(page, payload);
+  await installFaultInjection(page, "prices");
   await page.getByRole("button", { name: "Restore merge" }).click();
-  await expect(page.getByText(/missing ingredient|nothing was restored/i)).toBeVisible();
-  stored = await state(page);
-  expect(byId(stored.formulations, "existing-form")).toBeTruthy();
-  expect(byId(stored.formulations, "dangling-form")).toBeUndefined();
-  expect(byId(stored.ingredients, "ing-a")).toBeUndefined();
+  const status = page.getByRole("status");
+  await expect(status).toContainText(/existing data was preserved/i);
+  await expect(status).toContainText(/Injected restore failure/i);
+  await expect(status).not.toContainText(/^Restored /);
+
+  const log = await readFaultLog(page);
+  const injected = eventIndex(log, "fault-injected");
+  expect(injected).toBeGreaterThanOrEqual(0);
+  const txId = log.events[injected].tx ?? "";
+  expect(txId).not.toBe("");
+  expect(transactionIndex(log, "transaction-created", txId)).toBeLessThan(injected);
+  expect(log.counts["prices.put"]).toBe(1);
+  // Earlier requests were issued successfully into the same transaction.
+  expect(log.counts["formulations.put"] ?? 0).toBeGreaterThan(0);
+  expect(transactionIndex(log, "transaction-abort", txId)).toBeGreaterThan(injected);
+  expect(transactionCompletes(log, txId)).toBe(false);
+
+  const after = await state(page);
+  expect(after).toEqual(before);
+  assertAllReferencesResolve(after);
+
+  await page.reload();
+  await page.getByText("Current local data").waitFor();
+  expect(await state(page)).toEqual(before);
+
+  await uploadBackup(page, payload);
+  await page.getByRole("button", { name: "Restore merge" }).click();
+  await expect(page.getByRole("status")).toContainText(/Restored /);
+  const restored = await state(page);
+  expect(byId(restored.formulations, "incoming-form")).toBeTruthy();
+  expect(byId(restored.formulations, "incoming-form")?.input.selections[0].ingredientId).toBe("incoming-ing");
+  assertAllReferencesResolve(restored);
 });
+
+test("merge rollback aborts after earlier writes succeed in the open transaction", async ({ page }) => {
+  await openDataManagement(page);
+  await seed(page, baselineSeed());
+  const before = await state(page);
+  const incomingForm = formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", "incoming-prof");
+  const payload = backup({
+    ingredients: [ingredient("incoming-ing", "Incoming Ingredient", 900)],
+    profiles: [profile("incoming-prof", "Incoming Profile", 16)],
+    prices: [priceRecord("incoming-price", "incoming-ing", 900)],
+    formulations: [incomingForm],
+    history: [historyRecord("incoming-hist", "incoming-form", incomingForm)],
+  });
+
+  await uploadBackup(page, payload);
+  await installAsyncConstraintFault(page, "prices");
+  await page.getByRole("button", { name: "Restore merge" }).click();
+  await expect(page.getByRole("status")).toContainText(/existing data was preserved/i);
+
+  const log = await readFaultLog(page);
+  expect(log.counts["prices.put"]).toBe(1);
+  const injected = eventIndex(log, "fault-injected");
+  const txId = log.events[injected].tx ?? "";
+  expect(txId).not.toBe("");
+  expect(transactionIndex(log, "transaction-created", txId)).toBeLessThan(injected);
+  expect(transactionIndex(log, "fault-request-error", txId)).toBeGreaterThan(injected);
+  // Proven: earlier writes completed successfully before the injected error.
+  expect(successCount(log, "formulations")).toBeGreaterThan(0);
+  expect(successCount(log, "history")).toBeGreaterThan(0);
+  expect(successCount(log, "ingredients")).toBeGreaterThan(0);
+  expect(transactionIndex(log, "transaction-abort", txId)).toBeGreaterThan(transactionIndex(log, "fault-request-error", txId));
+  expect(transactionCompletes(log, txId)).toBe(false);
+
+  const after = await state(page);
+  expect(after).toEqual(before);
+  assertAllReferencesResolve(after);
+
+  await page.reload();
+  await page.getByText("Current local data").waitFor();
+  expect(await state(page)).toEqual(before);
+});
+
+test("replacement rollback restores cleared stores and a later valid replacement succeeds", async ({ page }) => {
+  await openDataManagement(page);
+  await seed(page, baselineSeed());
+  const before = await state(page);
+  const incomingForm = formulationRecord("incoming-form", "Incoming Formula", "incoming-ing", "incoming-prof");
+  const payload = backup({
+    ingredients: [ingredient("incoming-ing", "Incoming Ingredient", 900)],
+    profiles: [profile("incoming-prof", "Incoming Profile", 16)],
+    prices: [priceRecord("incoming-price", "incoming-ing", 900)],
+    formulations: [incomingForm],
+    history: [historyRecord("incoming-hist", "incoming-form", incomingForm)],
+  });
+
+  await uploadBackup(page, payload);
+  await chooseReplace(page);
+  await installAsyncConstraintFault(page, "prices");
+  await page.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(page.getByRole("status")).toContainText(/existing data was preserved/i);
+
+  const log = await readFaultLog(page);
+  // Clears for every affected store were issued inside the same transaction.
+  for (const store of ["formulations", "history", "ingredients", "profiles", "prices"]) {
+    expect(log.counts[`${store}.clear`]).toBe(1);
+  }
+  // Earlier requests succeeded before the injected failure.
+  expect(successCount(log, "formulations")).toBeGreaterThan(0);
+  const injected = eventIndex(log, "fault-injected");
+  const txId = log.events[injected].tx ?? "";
+  expect(txId).not.toBe("");
+  expect(transactionIndex(log, "fault-request-error", txId)).toBeGreaterThan(injected);
+  expect(transactionIndex(log, "transaction-abort", txId)).toBeGreaterThan(transactionIndex(log, "fault-request-error", txId));
+  expect(transactionCompletes(log, txId)).toBe(false);
+
+  const after = await state(page);
+  expect(after).toEqual(before);
+  assertAllReferencesResolve(after);
+
+  await page.reload();
+  await page.getByText("Current local data").waitFor();
+  expect(await state(page)).toEqual(before);
+
+  await uploadBackup(page, payload);
+  await chooseReplace(page);
+  await page.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(page.getByRole("status")).toContainText(/Restored /);
+  const restored = await state(page);
+  expect(byId(restored.formulations, "existing-form")).toBeUndefined();
+  expect(byId(restored.ingredients, "existing-ing")).toBeUndefined();
+  expect(byId(restored.history, "existing-hist")).toBeUndefined();
+  expect(byId(restored.formulations, "incoming-form")).toBeTruthy();
+  expect(byId(restored.history, "incoming-hist")).toBeTruthy();
+  assertAllReferencesResolve(restored);
+});
+
+type InvalidScenario = {
+  name: string;
+  stage: "parse" | "restore";
+  payload?: unknown;
+  raw?: string;
+  message: RegExp;
+};
+
+const invalidScenarios: InvalidScenario[] = [
+  {
+    name: "invalid JSON",
+    stage: "parse",
+    raw: '{"schemaVersion":"unggaslabs.backup/1.0.0","data":{',
+    message: /JSON|Unexpected|unterminated|parse/i,
+  },
+  {
+    name: "unsupported schema",
+    stage: "parse",
+    payload: { schemaVersion: "invalid", data: {} },
+    message: /Unsupported backup schema/i,
+  },
+  {
+    name: "missing mandatory fields",
+    stage: "parse",
+    payload: backup({ formulations: [{ id: "bad-form", name: "Bad" }] }),
+    message: /Formulation input is missing/i,
+  },
+  {
+    name: "duplicate IDs",
+    stage: "restore",
+    payload: backup({
+      ingredients: [ingredient("dup-ing", "First", 100), ingredient("dup-ing", "Second", 200)],
+    }),
+    message: /duplicate ingredient IDs/i,
+  },
+  {
+    name: "invalid nutrient values",
+    stage: "parse",
+    payload: backup({ ingredients: [ingredient("bad-nutrient", "Bad Nutrient", 100, { nutrients: { me: -5 } })] }),
+    message: /bad-nutrient: nutrient me must be finite and non-negative/i,
+  },
+  {
+    name: "dangling ingredient reference",
+    stage: "restore",
+    payload: backup({ formulations: [formulationRecord("dangling-form", "Dangling Formula", "missing-ing", null)] }),
+    message: /missing ingredient missing-ing; nothing was restored/i,
+  },
+  {
+    name: "dangling profile reference",
+    stage: "restore",
+    payload: backup({
+      ingredients: [ingredient("ing-a", "Ingredient A", 900)],
+      formulations: [formulationRecord("dangling-profile-form", "Dangling Profile", "ing-a", "missing-prof")],
+    }),
+    message: /missing nutrient profile missing-prof; nothing was restored/i,
+  },
+  {
+    name: "dangling price reference",
+    stage: "restore",
+    payload: backup({ prices: [priceRecord("dangling-price", "missing-ing", 900)] }),
+    message: /Backup price references missing ingredient missing-ing; nothing was restored/i,
+  },
+  {
+    name: "invalid result composition reference",
+    stage: "restore",
+    payload: backup({
+      ingredients: [ingredient("ing-a", "Ingredient A", 900)],
+      formulations: [
+        formulationRecord("composition-form", "Composition Formula", "ing-a", null, 900, {
+          result: {
+            status: "optimal",
+            message: "solver result",
+            composition: [{ ingredientId: "missing-comp", name: { en: "X", id: "X" }, pct: 100, kg: 100, pricePerKg: 900, cost: 900 }],
+            nutrients: [],
+            verification: { passed: true },
+          },
+        }),
+      ],
+    }),
+    message: /Backup result references missing ingredient missing-comp; nothing was restored/i,
+  },
+];
+
+for (const scenario of invalidScenarios) {
+  test(`invalid backup rejected without writes: ${scenario.name}`, async ({ page }) => {
+    await openDataManagement(page);
+    await seed(page, baselineSeed());
+    const before = await state(page);
+
+    if (scenario.stage === "parse") {
+      await uploadText(page, scenario.raw ?? JSON.stringify(scenario.payload));
+      await expect(page.getByRole("status")).toContainText(scenario.message);
+      await expect(page.getByText("Restore preview")).toHaveCount(0);
+    } else {
+      await uploadBackup(page, scenario.payload);
+      await chooseReplace(page);
+      await page.getByRole("button", { name: "Confirm replacement" }).click();
+      await expect(page.getByRole("status")).toContainText(scenario.message);
+    }
+
+    const after = await state(page);
+    expect(after).toEqual(before);
+    expect(byId(after.formulations, "existing-form")).toBeTruthy();
+    expect(byId(after.ingredients, "existing-ing")).toBeTruthy();
+    expect(after.formulations).toHaveLength(1);
+  });
+}

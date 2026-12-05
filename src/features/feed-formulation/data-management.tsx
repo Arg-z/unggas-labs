@@ -88,7 +88,7 @@ export function DataManagement() {
             <input type="file" accept="application/json,.json" aria-label="Restore backup JSON" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void inspect(file); event.target.value = ""; }} />
           </label>
         </div>
-        <p className="mt-3 text-xs text-muted">IndexedDB can be cleared by the browser or evicted under storage pressure. Export backups regularly. Backup excludes reference datasets, credentials and session tokens.</p>
+        <p className="mt-3 text-xs text-muted">IndexedDB can be cleared by the browser or evicted under storage pressure. Export backups regularly. Backup covers formulations, history snapshots, custom ingredients, custom profiles and price records. It excludes reference datasets, view preferences, internal migration metadata, credentials and session tokens.</p>
       </Card>
 
       {parsed ? (
@@ -103,7 +103,7 @@ export function DataManagement() {
           <p className="mt-2 text-xs text-muted">Merge keeps existing formulation IDs and remaps conflicting ingredient/profile/price IDs. Imported scientific verification and production eligibility are normalized to user-provided/unverified.</p>
         </Card>
       ) : null}
-      {message ? <p className="rounded-md border border-line bg-surface-2 px-3 py-2 text-sm">{message}</p> : null}
+      {message ? <p role="status" aria-live="polite" className="rounded-md border border-line bg-surface-2 px-3 py-2 text-sm">{message}</p> : null}
     </div>
   );
 }

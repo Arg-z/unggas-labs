@@ -95,6 +95,19 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
+/**
+ * Settles on the transaction outcome, not on the last issued request.
+ * Handlers are attached immediately after the transaction is created so an
+ * abort triggered by a later synchronous failure is never missed.
+ */
+function transactionOutcome(tx: IDBTransaction, label: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error(`${label} transaction failed.`));
+    tx.onabort = () => reject(tx.error ?? new Error(`${label} transaction aborted.`));
+  });
+}
+
 async function getAll<T>(store: string): Promise<T[]> {
   const db = await openDb();
   const tx = db.transaction(store, "readonly");
@@ -469,49 +482,63 @@ export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "
 
   const db = await openDb();
   const tx = db.transaction(["formulations", "history", "ingredients", "profiles", "prices"], "readwrite");
-  const stores = {
-    formulations: tx.objectStore("formulations"),
-    history: tx.objectStore("history"),
-    ingredients: tx.objectStore("ingredients"),
-    profiles: tx.objectStore("profiles"),
-    prices: tx.objectStore("prices"),
-  };
-  if (mode === "replace") {
-    for (const store of Object.values(stores)) store.clear();
-  }
+  const outcome = transactionOutcome(tx, "Restore");
   const used = { formulations: 0, ingredients: 0, profiles: 0, prices: 0 };
-  for (const record of remapped.formulations) {
-    stores.formulations.put(record);
-    used.formulations += 1;
-  }
-  for (const record of remapped.history) {
-    let id = record.id;
-    if (mode === "merge" && usedHistoryIds.has(id)) {
-      const base = id;
-      id = `${base}-restored-${suffix}`;
-      let counter = 2;
-      while (usedHistoryIds.has(id)) id = `${base}-restored-${suffix}-${counter++}`;
+  try {
+    const stores = {
+      formulations: tx.objectStore("formulations"),
+      history: tx.objectStore("history"),
+      ingredients: tx.objectStore("ingredients"),
+      profiles: tx.objectStore("profiles"),
+      prices: tx.objectStore("prices"),
+    };
+    if (mode === "replace") {
+      for (const store of Object.values(stores)) store.clear();
     }
-    usedHistoryIds.add(id);
-    stores.history.put({ ...record, id });
+    for (const record of remapped.formulations) {
+      stores.formulations.put(record);
+      used.formulations += 1;
+    }
+    for (const record of remapped.history) {
+      let id = record.id;
+      if (mode === "merge" && usedHistoryIds.has(id)) {
+        const base = id;
+        id = `${base}-restored-${suffix}`;
+        let counter = 2;
+        while (usedHistoryIds.has(id)) id = `${base}-restored-${suffix}-${counter++}`;
+      }
+      usedHistoryIds.add(id);
+      stores.history.put({ ...record, id });
+    }
+    for (const record of remapped.ingredients) {
+      stores.ingredients.put({ ...record, official: false, verificationStatus: "unverified" });
+      used.ingredients += 1;
+    }
+    for (const record of remapped.profiles) {
+      stores.profiles.put({ ...record, verificationStatus: "USER_PROVIDED", licenseStatus: "LICENSE_UNRESOLVED", productionEligible: false });
+      used.profiles += 1;
+    }
+    for (const record of remapped.prices) {
+      stores.prices.put(record);
+      used.prices += 1;
+    }
+  } catch (error) {
+    // A synchronous exception alone never rolls back an IndexedDB transaction.
+    // Abort explicitly and wait for the final outcome before reporting failure.
+    try {
+      tx.abort();
+    } catch {
+      /* transaction already finished; the outcome promise carries the real state */
+    }
+    await outcome.catch(() => undefined);
+    const detail = error instanceof Error && error.message ? ` ${error.message}` : "";
+    throw new Error(`Restore failed; existing data was preserved.${detail}`);
   }
-  for (const record of remapped.ingredients) {
-    stores.ingredients.put({ ...record, official: false, verificationStatus: "unverified" });
-    used.ingredients += 1;
+  try {
+    await outcome;
+  } catch {
+    throw new Error("Restore failed; existing data was preserved. The restore transaction did not commit.");
   }
-  for (const record of remapped.profiles) {
-    stores.profiles.put({ ...record, verificationStatus: "USER_PROVIDED", licenseStatus: "LICENSE_UNRESOLVED", productionEligible: false });
-    used.profiles += 1;
-  }
-  for (const record of remapped.prices) {
-    stores.prices.put(record);
-    used.prices += 1;
-  }
-  await new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error("Restore transaction failed."));
-    tx.onabort = () => reject(tx.error ?? new Error("Restore transaction aborted; existing data was preserved."));
-  });
   return used;
 }
 
