@@ -8,6 +8,7 @@ import { INGREDIENTS } from "@/data/feed/ingredients";
 import { initFeedStorage, loadCustomIngredientsAsync, saveCustomIngredientsAsync } from "@/features/feed-formulation/db";
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
 import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
+import { parseIngredientsJson, serializeIngredients } from "@/lib/nutrition/interchange";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -70,6 +71,33 @@ export function IngredientManager({ locale }: { locale: Locale }) {
   async function exportXlsx() {
     const bytes = await buildIngredientXlsx([...INGREDIENTS, ...custom]);
     downloadBytes("unggaslabs-ingredients.xlsx", bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
+
+  function exportJson() {
+    const blob = new Blob([serializeIngredients(custom)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "unggaslabs-custom-ingredients.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importJson(file: File) {
+    try {
+      if (file.size > 5_000_000) throw new Error("Ingredient JSON is larger than 5 MB.");
+      const parsed = parseIngredientsJson(await file.text());
+      const used = new Set(custom.map((item) => item.id));
+      const added = parsed.map((item) => {
+        const id = used.has(item.id) ? `${item.id}-imported-${Date.now().toString(36)}` : item.id;
+        used.add(id);
+        return { ...item, id };
+      });
+      await persist([...custom, ...added]);
+      setMessage(`Imported ${added.length} ingredient(s) as unverified user data.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Ingredient JSON import failed.");
+    }
   }
 
   async function importXlsx(file: File) {
@@ -140,6 +168,11 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={exportCsv}><Download className="h-4 w-4" /> Export CSV</Button>
         <Button variant="outline" onClick={() => void exportXlsx()}><Download className="h-4 w-4" /> Export XLSX</Button>
+        <Button variant="outline" onClick={exportJson}><Download className="h-4 w-4" /> Export custom JSON</Button>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
+          <Upload className="h-4 w-4" /> Import custom JSON
+          <input type="file" accept=".json,application/json" aria-label="Import ingredient JSON" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importJson(file); event.target.value = ""; }} />
+        </label>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
           <Upload className="h-4 w-4" /> Import CSV
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.target.value = ""; }} />

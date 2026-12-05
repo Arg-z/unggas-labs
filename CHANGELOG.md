@@ -51,3 +51,9 @@ All notable changes are recorded here. Calculator methodology is versioned per e
 - Added versioned USER_PROVIDED nutrient profile schema, validation, JSON import/export and IndexedDB CRUD.
 - Added profile directory, editor, nutrient Registry V2 selector and workspace selection with stale-result invalidation.
 - Production eligibility remains unchanged; custom profiles are never auto-promoted.
+
+## Mission 002-C — Persistence, history, prices and interchange
+
+- IndexedDB v2 upgrade, partial-schema repair, formulation/history/price repositories.
+- Immutable history snapshots, restore-as-new-input, price history UI.
+- Canonical ingredient/formulation JSON, backup/restore, import security normalization.

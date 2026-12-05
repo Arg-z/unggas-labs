@@ -1,5 +1,5 @@
 # IndexedDB Migration Verification
 
-Legacy localStorage payloads for formulations, custom ingredients and last result were migrated through the real application. Verified record counts, nutrient values, scientific identifiers, license metadata, verification status, provenance and ambiguous ME definition by deep equality. A second reload did not duplicate records; invalid JSON migration preserved the original localStorage payload.
+Legacy localStorage formulations, custom ingredients and last result migrate through `initFeedStorage`. Verified in Chromium, Firefox and WebKit: record counts, input snapshots, nutrient values, scientific IDs, license/verification fields and ambiguous ME (`energy_me_unspecified`) preserved. Second reload does not duplicate. Invalid JSON preserves the original localStorage payload.
 
-Passed in Chromium, Firefox and WebKit. Not verified: update/delete of every store, interrupted transaction recovery, profiles and price-history migration. G08 remains PARTIAL.
+Interrupted-transaction fault injection and every-store upgrade-conflict matrix were not exhaustively executed; G08 is PARTIAL.

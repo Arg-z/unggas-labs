@@ -1,3 +1,5 @@
 # Data Round-trip Report
 
-Full Import → Save → Reload → Export → Re-import was NOT executed. Current ingredient CSV/XLSX interchange carries core nutrient values and provenance fields but not the complete V2 scientific definition/unit/basis/license payload, so round-trip scientific equality is not claimed. This remains an open acceptance gap.
+Ingredient: create → save → reload → export JSON → delete → import → reload → compare PASS in Chromium, Firefox, WebKit; nutrients and trust normalization preserved.
+Formulation: serialization unit tests PASS; browser import of a canonical formulation PASS (same schema/registry/constraints); formulation export-button download was not browser-verified. Backup: export → validate → merge restore PASS.
+CSV/XLSX remain non-lossless for V2 metadata and are not claimed.

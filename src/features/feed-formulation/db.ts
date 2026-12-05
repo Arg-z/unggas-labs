@@ -4,7 +4,7 @@ import { stampLegacyWorkflow } from "@/lib/nutrition/migration-v2";
 import type { CustomProfile } from "@/lib/nutrition/profiles";
 
 const DB_NAME = "unggaslabs-feed";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MIGRATION_KEY = "idb-migrated-v1";
 const LOCAL_SAVED = "ul-ff-saved";
 const LOCAL_CUSTOM = "ul-ff-custom-ingredients";
@@ -16,6 +16,9 @@ export interface SavedFormulation {
   createdAt: string;
   updatedAt: string;
   schemaVersion?: string;
+  profileSnapshot?: unknown;
+  imported?: boolean;
+  importedAt?: string;
   input: FormulationInput;
   result: SolveResult;
 }
@@ -65,8 +68,20 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("profiles")) db.createObjectStore("profiles", { keyPath: "id" });
       if (!db.objectStoreNames.contains("prices")) db.createObjectStore("prices", { keyPath: "id" });
       if (!db.objectStoreNames.contains("preferences")) db.createObjectStore("preferences", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("metadata")) db.createObjectStore("metadata", { keyPath: "key" });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      try {
+        const tx = db.transaction("metadata", "readwrite");
+        tx.objectStore("metadata").put({ key: "schemaVersion", value: String(DB_VERSION) });
+      } catch {
+        /* metadata is non-critical; schema stores were created during upgrade */
+      }
+      resolve(db);
+    };
+    request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open tab. Close other tabs and retry."));
   });
   return dbPromise;
 }
@@ -165,7 +180,12 @@ export async function loadSavedAsync(): Promise<SavedFormulation[]> {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export async function saveFormulationAsync(input: FormulationInput, result: SolveResult): Promise<SavedFormulation> {
+export async function saveFormulationAsync(
+  input: FormulationInput,
+  result: SolveResult,
+  profileSnapshot?: unknown,
+  imported = false,
+): Promise<SavedFormulation> {
   const now = new Date().toISOString();
   const existing = (await loadSavedAsync()).find((item) => item.name === input.name);
   const record: SavedFormulation = {
@@ -173,18 +193,52 @@ export async function saveFormulationAsync(input: FormulationInput, result: Solv
     name: input.name,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
-    input,
-    result,
+    schemaVersion: "2.0.0",
+    profileSnapshot: profileSnapshot === undefined ? existing?.profileSnapshot : JSON.parse(JSON.stringify(profileSnapshot)),
+    imported,
+    input: JSON.parse(JSON.stringify(input)),
+    result: JSON.parse(JSON.stringify(result)),
   };
   await put("formulations", record);
   await put("history", {
     id: `${record.id}-${now}`,
     formulationId: record.id,
     timestamp: now,
-    snapshot: record,
+    snapshot: JSON.parse(JSON.stringify(record)),
   } satisfies HistoryEntry);
   await setPreference("lastResult", result);
   return record;
+}
+
+export async function getFormulationAsync(id: string): Promise<SavedFormulation | null> {
+  const db = await openDb();
+  const tx = db.transaction("formulations", "readonly");
+  const record = await requestToPromise(tx.objectStore("formulations").get(id) as IDBRequest<SavedFormulation | undefined>);
+  return record ?? null;
+}
+
+export async function renameFormulationAsync(id: string, name: string): Promise<void> {
+  const record = await getFormulationAsync(id);
+  if (!record) throw new Error("Formulation not found.");
+  if (!name.trim()) throw new Error("Formulation name is required.");
+  await put("formulations", { ...record, name: name.trim(), updatedAt: new Date().toISOString() });
+}
+
+export async function duplicateFormulationAsync(id: string): Promise<SavedFormulation> {
+  const record = await getFormulationAsync(id);
+  if (!record) throw new Error("Formulation not found.");
+  const now = new Date().toISOString();
+  const copy: SavedFormulation = {
+    ...JSON.parse(JSON.stringify(record)),
+    id: `formula-${Date.now().toString(36)}`,
+    name: `${record.name} (copy)`,
+    createdAt: now,
+    updatedAt: now,
+    imported: false,
+  };
+  await put("formulations", copy);
+  await put("history", { id: `${copy.id}-${now}`, formulationId: copy.id, timestamp: now, snapshot: JSON.parse(JSON.stringify(copy)) } satisfies HistoryEntry);
+  return copy;
 }
 
 export async function deleteSavedAsync(id: string): Promise<void> {
@@ -193,6 +247,13 @@ export async function deleteSavedAsync(id: string): Promise<void> {
 
 export async function loadHistoryAsync(): Promise<HistoryEntry[]> {
   return (await getAll<HistoryEntry>("history")).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+}
+
+export async function getHistoryAsync(id: string): Promise<HistoryEntry | null> {
+  const db = await openDb();
+  const tx = db.transaction("history", "readonly");
+  const record = await requestToPromise(tx.objectStore("history").get(id) as IDBRequest<HistoryEntry | undefined>);
+  return record ?? null;
 }
 
 export async function loadCustomIngredientsAsync(): Promise<Ingredient[]> {
@@ -267,6 +328,90 @@ export async function appendPriceAsync(entry: Omit<PriceEntry, "id" | "date"> & 
 
 export async function loadPricesAsync(): Promise<PriceEntry[]> {
   return (await getAll<PriceEntry>("prices")).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export async function updatePriceAsync(entry: PriceEntry): Promise<void> {
+  if (!entry.id) throw new Error("Price record ID is required.");
+  if (!Number.isFinite(entry.price) || entry.price < 0) throw new Error("Price must be finite and non-negative.");
+  await put("prices", { ...entry, id: entry.id });
+}
+
+export async function deletePriceAsync(id: string): Promise<void> {
+  await remove("prices", id);
+}
+
+export async function loadPricesForIngredientAsync(ingredientId: string): Promise<PriceEntry[]> {
+  return (await loadPricesAsync()).filter((entry) => entry.ingredientId === ingredientId);
+}
+
+export interface BackupSnapshot {
+  formulations: SavedFormulation[];
+  history: HistoryEntry[];
+  ingredients: Ingredient[];
+  profiles: CustomProfile[];
+  prices: PriceEntry[];
+}
+
+export async function loadBackupAsync(): Promise<BackupSnapshot> {
+  return {
+    formulations: await loadSavedAsync(),
+    history: await loadHistoryAsync(),
+    ingredients: await loadCustomIngredientsAsync(),
+    profiles: await loadCustomProfilesAsync(),
+    prices: await loadPricesAsync(),
+  };
+}
+
+/** Transactional restore. Merge skips conflicting formulation IDs; other conflicts are remapped. */
+export async function restoreBackupAsync(data: BackupSnapshot, mode: "merge" | "replace"): Promise<{ formulations: number; ingredients: number; profiles: number; prices: number }> {
+  const existingFormulations = new Set((await loadSavedAsync()).map((item) => item.id));
+  const existingIngredients = new Set((await loadCustomIngredientsAsync()).map((item) => item.id));
+  const existingProfiles = new Set((await loadCustomProfilesAsync()).map((item) => item.id));
+  const existingPrices = new Set((await loadPricesAsync()).map((item) => item.id));
+  const existingHistory = new Set((await loadHistoryAsync()).map((item) => item.id));
+  const db = await openDb();
+  const tx = db.transaction(["formulations", "history", "ingredients", "profiles", "prices"], "readwrite");
+  const stores = {
+    formulations: tx.objectStore("formulations"),
+    history: tx.objectStore("history"),
+    ingredients: tx.objectStore("ingredients"),
+    profiles: tx.objectStore("profiles"),
+    prices: tx.objectStore("prices"),
+  };
+  if (mode === "replace") {
+    for (const store of Object.values(stores)) store.clear();
+  }
+  const used = { formulations: 0, ingredients: 0, profiles: 0, prices: 0 };
+  for (const record of data.formulations) {
+    if (mode === "merge" && existingFormulations.has(record.id)) continue;
+    stores.formulations.put(record);
+    used.formulations += 1;
+  }
+  for (const record of data.history) {
+    const id = mode === "merge" && existingHistory.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
+    stores.history.put({ ...record, id });
+  }
+  for (const record of data.ingredients) {
+    const id = mode === "merge" && existingIngredients.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
+    stores.ingredients.put({ ...record, id, official: false, verificationStatus: "unverified" });
+    used.ingredients += 1;
+  }
+  for (const record of data.profiles) {
+    const id = mode === "merge" && existingProfiles.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
+    stores.profiles.put({ ...record, id, verificationStatus: "USER_PROVIDED", licenseStatus: "LICENSE_UNRESOLVED", productionEligible: false });
+    used.profiles += 1;
+  }
+  for (const record of data.prices) {
+    const id = mode === "merge" && existingPrices.has(record.id) ? `${record.id}-restored-${Date.now()}` : record.id;
+    stores.prices.put({ ...record, id });
+    used.prices += 1;
+  }
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Restore transaction failed."));
+    tx.onabort = () => reject(tx.error ?? new Error("Restore transaction aborted; existing data was preserved."));
+  });
+  return used;
 }
 
 export async function clearAllAsync(): Promise<void> {

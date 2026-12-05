@@ -11,7 +11,7 @@ import { canonicalToDisplay, displayToCanonical, formatMoney, formatNumber } fro
 import { REQUIREMENT_PROFILES, profilesForSpecies, SPECIES_OPTIONS } from "@/data/feed/requirements";
 import { createDefaultInput, applyProfile } from "@/features/feed-formulation/defaults";
 import { profileFromInput } from "@/features/feed-formulation/storage";
-import { allIngredientsAsync, initFeedStorage, loadCustomProfilesAsync, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
+import { allIngredientsAsync, getHistoryAsync, initFeedStorage, loadCustomProfilesAsync, loadSavedAsync, saveFormulationAsync, saveLastResultAsync } from "@/features/feed-formulation/db";
 import { profileToFormulationInput, toRequirementProfile, type CustomProfile } from "@/lib/nutrition/profiles";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
@@ -75,12 +75,22 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
         const saved = (await loadSavedAsync()).find((item) => item.id === id);
         if (saved) setInput(saved.input);
       }
+      const historyId = new URLSearchParams(window.location.search).get("history");
+      if (historyId) {
+        const snapshot = await getHistoryAsync(historyId);
+        if (snapshot) setInput(JSON.parse(JSON.stringify(snapshot.snapshot.input)));
+      }
     })();
   }, []);
 
   useEffect(() => {
     if (optimizer.result) void saveLastResultAsync(optimizer.result);
   }, [optimizer.result]);
+
+  useEffect(() => {
+    optimizer.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset is stable and input changes invalidate results
+  }, [input, optimizer.reset]);
 
   const customRequirements = useMemo(() => customProfiles.map(toRequirementProfile), [customProfiles]);
   const profile = input.profileId
@@ -147,7 +157,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   async function save() {
     if (!optimizer.result) return;
     try {
-      const record = await saveFormulationAsync(input, optimizer.result);
+      const record = await saveFormulationAsync(input, optimizer.result, profile);
       setToast(`Saved “${record.name}” locally.`);
     } catch {
       setToast("Could not save locally.");

@@ -76,7 +76,7 @@ test.describe("A5 IndexedDB migration", () => {
       localStorage.setItem("ul-ff-custom-ingredients", JSON.stringify([ingredient]));
       localStorage.setItem("ul-ff-last-result", JSON.stringify({ status: "optimal" }));
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 1);
+        const request = indexedDB.open("unggaslabs-feed", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
@@ -94,7 +94,7 @@ test.describe("A5 IndexedDB migration", () => {
 
     const migrated = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 1);
+        const request = indexedDB.open("unggaslabs-feed", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
@@ -122,7 +122,7 @@ test.describe("A5 IndexedDB migration", () => {
     await page.waitForTimeout(1200);
     const second = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 1);
+        const request = indexedDB.open("unggaslabs-feed", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
@@ -143,7 +143,7 @@ test.describe("A5 IndexedDB migration", () => {
     await page.evaluate(async () => {
       localStorage.setItem("ul-ff-saved", "{not-json");
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 1);
+        const request = indexedDB.open("unggaslabs-feed", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
