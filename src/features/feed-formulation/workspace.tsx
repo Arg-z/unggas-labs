@@ -16,7 +16,6 @@ import { profileToFormulationInput, toRequirementProfile, type CustomProfile } f
 import { applyHistoricalPrice } from "@/lib/nutrition/price-application";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
-import { buildPdf, buildXlsx, downloadBytes } from "@/lib/optimization/export";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -113,9 +112,9 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   }, [optimizer.result]);
 
   useEffect(() => {
-    optimizer.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset is stable and input changes invalidate results
-  }, [input, optimizer.reset]);
+    optimizer.invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- invalidate is stable and input changes invalidate results
+  }, [input, optimizer.invalidate]);
 
   const customRequirements = useMemo(() => customProfiles.map(toRequirementProfile), [customProfiles]);
   const profile = input.profileId
@@ -202,12 +201,14 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
 
   async function exportPdf() {
     if (!optimizer.result) return;
+    const { buildPdf, downloadBytes } = await import("@/lib/optimization/export");
     const bytes = await buildPdf(optimizer.result);
     downloadBytes(`${input.name.replace(/\W+/g, "-").toLowerCase()}.pdf`, bytes, "application/pdf");
   }
 
   async function exportXlsx() {
     if (!optimizer.result) return;
+    const { buildXlsx, downloadBytes } = await import("@/lib/optimization/export");
     const bytes = await buildXlsx(optimizer.result);
     downloadBytes(`${input.name.replace(/\W+/g, "-").toLowerCase()}.xlsx`, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   }
@@ -292,8 +293,8 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
           <Field label="Deviation weight" htmlFor="ff-dev-weight">
             <Input id="ff-dev-weight" type="number" min={0} step="any" value={input.objective?.deviationWeight ?? 1} onChange={(event) => setInput({ ...input, objective: { costWeight: input.objective?.costWeight ?? 1, deviationWeight: Number(event.target.value) } })} />
           </Field>
-          <div className="flex items-end gap-2 md:col-span-2">
-            <Button onClick={run} disabled={optimizer.running || catalogue.length === 0}>
+          <div className="flex flex-wrap items-end gap-2 md:col-span-2">
+            <Button className="w-full sm:w-auto" onClick={run} disabled={optimizer.running || catalogue.length === 0}>
               {optimizer.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               {input.mode === "manual" ? "Evaluate manual formula" : "Run optimization"}
             </Button>
@@ -317,13 +318,13 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-surface-2 text-left text-xs text-muted">
               <tr>
-                <th className="p-2">Use</th>
-                <th className="p-2">Ingredient</th>
-                <th className="p-2">Price/kg</th>
-                <th className="p-2">Min %</th>
-                <th className="p-2">Max %</th>
-                <th className="p-2">Fixed %</th>
-                <th className="p-2">Stock kg</th>
+                <th scope="col" className="sticky left-0 z-10 bg-surface-2 p-2">Use</th>
+                <th scope="col" className="p-2">Ingredient</th>
+                <th scope="col" className="p-2">Price/kg</th>
+                <th scope="col" className="p-2">Min %</th>
+                <th scope="col" className="p-2">Max %</th>
+                <th scope="col" className="p-2">Fixed %</th>
+                <th scope="col" className="p-2">Stock kg</th>
               </tr>
             </thead>
             <tbody>
@@ -331,7 +332,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
                 const selection = selections.get(ingredient.id) ?? emptySelection(ingredient);
                 return (
                   <tr key={ingredient.id} className="border-t border-line/70">
-                    <td className="p-2"><input type="checkbox" aria-label={`Use ${ingredient.name.en}`} checked={selection.enabled} onChange={(event) => updateSelection(ingredient.id, { enabled: event.target.checked })} /></td>
+                    <td className="sticky left-0 z-10 bg-surface p-2"><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input className="h-5 w-5" type="checkbox" aria-label={`Use ${ingredient.name.en}`} checked={selection.enabled} onChange={(event) => updateSelection(ingredient.id, { enabled: event.target.checked })} /></label></td>
                     <td className="p-2">
                       <span className="block font-medium">{ingredient.name[locale]}</span>
                       <span className="block text-xs text-muted">{ingredient.category} · {ingredient.verificationStatus}</span>
@@ -399,14 +400,14 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-sm">
             <thead className="bg-surface-2 text-left text-xs text-muted">
-              <tr><th className="p-2">Use</th><th className="p-2">Nutrient</th><th className="p-2">Unit</th><th className="p-2">Minimum</th><th className="p-2">Maximum</th><th className="p-2">Target</th><th className="p-2">Hard</th><th className="p-2">Weight</th></tr>
+              <tr><th scope="col" className="sticky left-0 z-10 bg-surface-2 p-2">Use</th><th className="p-2">Nutrient</th><th className="p-2">Unit</th><th className="p-2">Minimum</th><th className="p-2">Maximum</th><th className="p-2">Target</th><th className="p-2">Hard</th><th className="p-2">Weight</th></tr>
             </thead>
             <tbody>
               {displayConstraints.map((constraint) => {
                 const nutrient = NUTRIENT_BY_ID[constraint.nutrientId];
                 return (
                   <tr key={constraint.nutrientId} className="border-t border-line/70">
-                    <td className="p-2"><input type="checkbox" aria-label={`Constrain ${nutrient.label.en}`} checked={constraint.enabled} onChange={(event) => updateConstraint(constraint.nutrientId, { enabled: event.target.checked })} /></td>
+                    <td className="sticky left-0 z-10 bg-surface p-2"><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input className="h-5 w-5" type="checkbox" aria-label={`Constrain ${nutrient.label.en}`} checked={constraint.enabled} onChange={(event) => updateConstraint(constraint.nutrientId, { enabled: event.target.checked })} /></label></td>
                     <td className="p-2 font-medium">
                       <span className="block">{nutrient.label[locale]}</span>
                       {(() => {
@@ -422,7 +423,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
                     <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.min === null || constraint.min === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.min)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "min", event.target.value)} /></td>
                     <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.max === null || constraint.max === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.max)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "max", event.target.value)} /></td>
                     <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.target === null || constraint.target === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.target)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "target", event.target.value)} /></td>
-                    <td className="p-2"><input type="checkbox" aria-label={`Hard ${nutrient.label.en}`} checked={constraint.hard} onChange={(event) => updateConstraint(constraint.nutrientId, { hard: event.target.checked })} /></td>
+                    <td className="p-2"><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input className="h-5 w-5" type="checkbox" aria-label={`Hard ${nutrient.label.en}`} checked={constraint.hard} onChange={(event) => updateConstraint(constraint.nutrientId, { hard: event.target.checked })} /></label></td>
                     <td className="p-2"><Input className="h-8 w-20" type="number" min={0} step="any" value={constraint.weight ?? 1} onChange={(event) => updateConstraint(constraint.nutrientId, { weight: Number(event.target.value) })} /></td>
                   </tr>
                 );
@@ -455,9 +456,9 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
             {toast ? <p className="mt-2 text-xs text-accent">{toast}</p> : null}
             <p className="mt-3 text-sm leading-relaxed text-muted">{result.message}</p>
           {result.scientific && result.scientific.errors.length > 0 ? (
-            <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
-              <p className="font-semibold text-amber-800">Scientific validation blocked this formulation</p>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-amber-900">
+            <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+              <p className="font-semibold text-amber-800 dark:text-amber-300">Scientific validation blocked this formulation</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-amber-900 dark:text-amber-200">
                 {result.scientific.errors.slice(0, 8).map((error, index) => (
                   <li key={`${error.code}-${error.nutrientId}-${error.ingredientId ?? index}`}>
                     <span className="font-mono text-xs">{error.code}</span> {error.explanation} {error.correctiveAction}
@@ -479,14 +480,14 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
           {result.composition.length > 0 ? (
             <Card className="overflow-hidden">
               <div className="border-b border-line p-4"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Composition</h2></div>
-              <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead className="bg-surface-2 text-left text-xs text-muted"><tr><th className="p-2">Ingredient</th><th className="p-2">%</th><th className="p-2">kg</th><th className="p-2">Price/kg</th><th className="p-2">Cost</th></tr></thead><tbody>{result.composition.map((row) => (<tr key={row.ingredientId} className="border-t border-line/70"><td className="p-2">{row.name[locale]}</td><td className="p-2 font-mono">{formatNumber(row.pct, 3)}</td><td className="p-2 font-mono">{formatNumber(row.kg, 2)}</td><td className="p-2 font-mono">{formatMoney(row.pricePerKg)}</td><td className="p-2 font-mono">{formatMoney(row.cost)}</td></tr>))}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead className="bg-surface-2 text-left text-xs text-muted"><tr><th scope="col" className="p-2">Ingredient</th><th className="p-2">%</th><th className="p-2">kg</th><th scope="col" className="p-2">Price/kg</th><th className="p-2">Cost</th></tr></thead><tbody>{result.composition.map((row) => (<tr key={row.ingredientId} className="border-t border-line/70"><td className="sticky left-0 z-10 bg-surface p-2">{row.name[locale]}</td><td className="p-2 font-mono">{formatNumber(row.pct, 3)}</td><td className="p-2 font-mono">{formatNumber(row.kg, 2)}</td><td className="p-2 font-mono">{formatMoney(row.pricePerKg)}</td><td className="p-2 font-mono">{formatMoney(row.cost)}</td></tr>))}</tbody></table></div>
             </Card>
           ) : null}
 
           {result.nutrients.length > 0 ? (
             <Card className="overflow-hidden">
               <div className="border-b border-line p-4"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Nutrient analysis</h2></div>
-              <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-surface-2 text-left text-xs text-muted"><tr><th className="p-2">Nutrient</th><th className="p-2">Value</th><th className="p-2">Min</th><th className="p-2">Max</th><th className="p-2">Status</th></tr></thead><tbody>{result.nutrients.map((row) => { const nutrient = NUTRIENT_BY_ID[row.nutrientId]; return (<tr key={row.nutrientId} className="border-t border-line/70"><td className="p-2">{nutrient.label[locale]}</td><td className="p-2 font-mono">{formatNumber(canonicalToDisplay(row.nutrientId, row.value), nutrient.precision)} {row.unit}</td><td className="p-2 font-mono">{row.min === undefined ? "—" : formatNumber(canonicalToDisplay(row.nutrientId, row.min), nutrient.precision)}</td><td className="p-2 font-mono">{row.max === undefined ? "—" : formatNumber(canonicalToDisplay(row.nutrientId, row.max), nutrient.precision)}</td><td className="p-2"><Badge tone={row.status === "within" ? "accent" : row.status === "not-evaluated" ? "neutral" : "warn"}>{row.status}</Badge></td></tr>); })}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="bg-surface-2 text-left text-xs text-muted"><tr><th scope="col" className="sticky left-0 z-10 bg-surface-2 p-2">Nutrient</th><th scope="col" className="p-2">Value</th><th className="p-2">Min</th><th className="p-2">Max</th><th className="p-2">Status</th></tr></thead><tbody>{result.nutrients.map((row) => { const nutrient = NUTRIENT_BY_ID[row.nutrientId]; return (<tr key={row.nutrientId} className="border-t border-line/70"><td className="sticky left-0 z-10 bg-surface p-2">{nutrient.label[locale]}</td><td className="p-2 font-mono">{formatNumber(canonicalToDisplay(row.nutrientId, row.value), nutrient.precision)} {row.unit}</td><td className="p-2 font-mono">{row.min === undefined ? "—" : formatNumber(canonicalToDisplay(row.nutrientId, row.min), nutrient.precision)}</td><td className="p-2 font-mono">{row.max === undefined ? "—" : formatNumber(canonicalToDisplay(row.nutrientId, row.max), nutrient.precision)}</td><td className="p-2"><Badge tone={row.status === "within" ? "accent" : row.status === "not-evaluated" ? "neutral" : "warn"}>{row.status}</Badge></td></tr>); })}</tbody></table></div>
             </Card>
           ) : null}
 

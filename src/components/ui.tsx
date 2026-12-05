@@ -22,8 +22,8 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
+  sm: "min-h-9 px-3 text-sm",
+  md: "min-h-11 px-4 text-sm",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
@@ -92,11 +92,13 @@ export function Field({
   );
 }
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, type, inputMode, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
+      type={type}
+      inputMode={inputMode ?? (type === "number" ? "decimal" : undefined)}
       className={cn(
-        "h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-foreground placeholder:text-muted/70 focus:border-accent focus:outline-none",
+        "h-11 w-full rounded-md border border-line bg-surface px-3 text-base text-foreground placeholder:text-muted/70 focus:border-accent focus:outline-none sm:h-10 sm:text-sm",
         className,
       )}
       {...props}
@@ -108,7 +110,7 @@ export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectE
   return (
     <select
       className={cn(
-        "h-10 rounded-md border border-line bg-surface px-2 text-sm text-foreground focus:border-accent focus:outline-none",
+        "h-11 rounded-md border border-line bg-surface px-2 text-base text-foreground focus:border-accent focus:outline-none sm:h-10 sm:text-sm",
         className,
       )}
       {...props}
