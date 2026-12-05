@@ -1,0 +1,52 @@
+import type { BuiltModel } from "./model";
+import type { VerificationReport } from "@/lib/nutrition/types";
+
+const TOLERANCE = 1e-6;
+
+export function verifySolution(model: BuiltModel, fractions: number[], batchKg: number): VerificationReport {
+  const nutrientViolations: string[] = [];
+  const inclusionViolations: string[] = [];
+  let costPerKg = 0;
+  let mass = 0;
+
+  for (const variable of model.variables) {
+    const value = fractions[variable.index];
+    if (!Number.isFinite(value)) {
+      inclusionViolations.push(`${variable.name}: non-finite solution value.`);
+      continue;
+    }
+    mass += value;
+    costPerKg += value * variable.costPerKg;
+    if (value < variable.lowerFraction - TOLERANCE) {
+      inclusionViolations.push(`${variable.name}: below minimum inclusion.`);
+    }
+    if (value > variable.upperFraction + TOLERANCE) {
+      inclusionViolations.push(`${variable.name}: above maximum inclusion.`);
+    }
+  }
+
+  if (Math.abs(mass - 1) > TOLERANCE) {
+    nutrientViolations.push(`Mass balance is ${(mass * 100).toFixed(4)}%, not 100%.`);
+  }
+
+  for (const row of model.rows) {
+    if (row.kind !== "nutrient") continue;
+    const value = row.coefficients.reduce((total, coefficient, index) => total + coefficient * fractions[index], 0);
+    if (row.lower !== null && value < row.lower - TOLERANCE) {
+      nutrientViolations.push(`${row.label}: ${value.toFixed(4)} below minimum ${row.lower.toFixed(4)}.`);
+    }
+    if (row.upper !== null && value > row.upper + TOLERANCE) {
+      nutrientViolations.push(`${row.label}: ${value.toFixed(4)} above maximum ${row.upper.toFixed(4)}.`);
+    }
+  }
+
+  const report: VerificationReport = {
+    massBalancePct: mass * 100,
+    costPerKg,
+    costTotal: costPerKg * batchKg,
+    nutrientViolations,
+    inclusionViolations,
+    passed: nutrientViolations.length === 0 && inclusionViolations.length === 0,
+  };
+  return report;
+}

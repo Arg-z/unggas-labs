@@ -42,6 +42,26 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-4 py-10">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Products</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <Link href="/calculators">
+            <Card className="h-full p-5 hover:border-accent/50">
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent">Product 001</p>
+              <h3 className="mt-2 text-lg font-semibold">Poultry Calculator</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{CALCULATORS.length} scientific calculators for performance, eggs, nutrition, hatchery, housing, water and economics.</p>
+            </Card>
+          </Link>
+          <Link href="/feed-formulation">
+            <Card className="h-full p-5 hover:border-accent/50">
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent">Product 002</p>
+              <h3 className="mt-2 text-lg font-semibold">Feed Formulation Engine</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted">Least-cost ration optimization with HiGHS, transparent constraints, independent verification and sensitivity analysis.</p>
+            </Card>
+          </Link>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-14">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">{t(locale, "categories")}</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

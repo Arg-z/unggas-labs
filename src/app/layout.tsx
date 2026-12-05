@@ -73,6 +73,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <p className="font-medium text-foreground">{t(locale, "navCalculators")}</p>
               <ul className="mt-2 space-y-1.5 text-muted">
                 <li><Link className="hover:text-foreground" href="/calculators">Directory</Link></li>
+                <li><Link className="hover:text-foreground" href="/feed-formulation">Feed Formulation</Link></li>
                 <li><Link className="hover:text-foreground" href="/methodology">Methodology</Link></li>
                 <li><Link className="hover:text-foreground" href="/references">References</Link></li>
                 <li><Link className="hover:text-foreground" href="/documentation">Documentation</Link></li>

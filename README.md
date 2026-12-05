@@ -50,6 +50,21 @@ validation status and references. Statuses:
 No benchmark is displayed unless it can be verified. No DOI, page or standard value is invented.
 Scientific prose is English; interface chrome is English and Indonesian.
 
+## Product 002 — Feed Formulation Engine
+
+Routes under `/feed-formulation`: workspace, ingredients, nutrient requirements, saved formulas,
+comparison, sensitivity, methodology, references and documentation. Least-cost and manual
+formulation use a HiGHS WebAssembly linear-programming solver in a Web Worker. Every solution is
+recomputed and verified independently before it is shown as valid.
+
+```bash
+pnpm test        # includes LP, solver, infeasibility, manual and data tests
+```
+
+Reference ingredient and requirement data are secondary transcriptions and are marked as such.
+They are not laboratory results and must be reviewed before commercial use. See
+`docs/feed-formulation/`.
+
 ## Deployment
 
 `output: "standalone"`. See `docs/DEPLOYMENT.md` for systemd + nginx + TLS and the Docker alternative.

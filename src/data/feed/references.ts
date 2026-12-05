@@ -1,0 +1,82 @@
+import type { FeedReference } from "@/lib/nutrition/types";
+
+export const FEED_REFERENCES: FeedReference[] = [
+  {
+    id: "nrc-poultry-1994",
+    authors: "National Research Council",
+    year: 1994,
+    title: "Nutrient Requirements of Poultry",
+    source: "9th revised edition. National Academy Press, Washington DC",
+    type: "book",
+    note: "Requirement profiles in this build are transcribed from NRC 1994. They are older than current commercial strain guides and are not modern Ross/Cobb/Hy-Line targets.",
+  },
+  {
+    id: "feedipedia",
+    authors: "INRAE, CIRAD, AFZ and FAO",
+    year: 2024,
+    title: "Feedipedia: Animal Feed Resources Information System",
+    source: "feedipedia.org",
+    type: "database",
+    url: "https://www.feedipedia.org/",
+    note: "Used as a provenance pointer for typical feed nutrient ranges. Individual values must be checked on the relevant feed page before commercial use.",
+  },
+  {
+    id: "inrae-afz-2021",
+    authors: "INRAE, CIRAD and AFZ",
+    year: 2021,
+    title: "Feed tables: composition and nutritive values of feeds for livestock",
+    source: "feedtables.com",
+    type: "database",
+    url: "https://www.feedtables.com/",
+  },
+  {
+    id: "brasil-tables-2017",
+    authors: "Rostagno, H.S. et al.",
+    year: 2017,
+    title: "Brazilian Tables for Poultry and Swine: composition of feedstuffs and nutritional requirements",
+    source: "4th edition. UFV, Viçosa",
+    type: "book",
+    note: "Reference pointer only; values are not copied wholesale into this build.",
+  },
+  {
+    id: "fao-feed-2013",
+    authors: "Food and Agriculture Organization of the United Nations",
+    year: 2013,
+    title: "Poultry Development Review",
+    source: "FAO Animal Production and Health, Rome",
+    type: "organisation",
+    url: "https://www.fao.org/3/i3531e/i3531e.pdf",
+  },
+  {
+    id: "aviagen-ross-2022",
+    authors: "Aviagen",
+    year: 2022,
+    title: "Ross 308 Broiler: Nutrition Specifications",
+    source: "Aviagen Group technical publication",
+    type: "standard",
+    url: "https://en.aviagen.com/brands/ross/products/ross-308",
+    note: "Pointer for modern commercial targets. This build does not silently mix these values into the NRC profiles.",
+  },
+  {
+    id: "cobb-500-2022",
+    authors: "Cobb-Vantress",
+    year: 2022,
+    title: "Cobb500 Broiler Performance and Nutrition Supplement",
+    source: "Cobb-Vantress technical publication",
+    type: "standard",
+    url: "https://www.cobbgenetics.com/products/cobb500",
+  },
+  {
+    id: "hy-line-brown-2023",
+    authors: "Hy-Line International",
+    year: 2023,
+    title: "Hy-Line Brown Commercial Management Guide",
+    source: "Hy-Line International technical publication",
+    type: "standard",
+    url: "https://www.hyline.com",
+  },
+];
+
+export const FEED_REFERENCE_BY_ID = Object.fromEntries(
+  FEED_REFERENCES.map((reference) => [reference.id, reference]),
+) as Record<string, FeedReference>;

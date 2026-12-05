@@ -20,6 +20,26 @@ All notable changes are recorded here. Calculator methodology is versioned per e
 - Security headers and CSP; standalone build; Docker and systemd deployment paths.
 - Vitest registry and engine tests; Playwright smoke tests.
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- Product 002: Feed Formulation Engine under `/feed-formulation`.
+- HiGHS 1.16 WebAssembly LP solver (MIT) in a Web Worker.
+- Least-cost and manual formulation, locked ingredients, stock caps, inclusion bounds.
+- 18 reference ingredients with provenance and 12 NRC 1994 nutrient profiles.
+- Independent result verification, infeasibility diagnostics and price sensitivity.
+- Local saved formulas, comparison, JSON/CSV export, print report and custom ingredient CSV import.
+- 111 Vitest tests including known optimum, infeasible model and data integrity.
+
+### Known gaps
+
+- Reference ingredient values are secondary transcriptions, not laboratory analyses.
+- Target-nutrient and lexicographic modes, PDF/Excel exports and cloud sync are not implemented.
+- No 100–500 ingredient performance benchmark or browser e2e run is claimed.
+
+### Previous release
+
 ### Known gaps
 
 - ECharts visualisations are not implemented; no chart is required by any current calculator.
