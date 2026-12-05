@@ -98,3 +98,56 @@ describe("HiGHS solver", () => {
     expect(result.status).toBe("infeasible");
   });
 });
+
+describe("advanced objectives", () => {
+  const target = (value: number, hard = false): FormulationInput["constraints"] => [
+    { nutrientId: "cp", enabled: true, min: null, max: null, target: value, hard, weight: 1 },
+  ];
+
+  it("target mode minimizes deviation from a soft target", async () => {
+    const result = await solveFormulation(input({ mode: "target", constraints: target(300) }), [A, B], null);
+    expect(result.status).toBe("optimal");
+    const cp = result.nutrients.find((row) => row.nutrientId === "cp")?.value ?? 0;
+    expect(cp).toBeCloseTo(300, 4);
+    expect(result.verification?.passed).toBe(true);
+  });
+
+  it("never sacrifices a hard constraint for a soft target", async () => {
+    const constraints: FormulationInput["constraints"] = [
+      { nutrientId: "cp", enabled: true, min: 200, max: null, target: 50, hard: true, weight: 1 },
+    ];
+    const result = await solveFormulation(input({ mode: "target", constraints }), [A, B], null);
+    expect(result.status).toBe("optimal");
+    const cp = result.nutrients.find((row) => row.nutrientId === "cp")?.value ?? 0;
+    expect(cp).toBeGreaterThanOrEqual(200 - 1e-6);
+  });
+
+  it("lexicographic mode fixes the least-cost optimum before minimizing deviation", async () => {
+    const constraints: FormulationInput["constraints"] = [
+      { nutrientId: "cp", enabled: true, min: 200, max: null, hard: true, weight: 1 },
+      { nutrientId: "cp", enabled: true, min: null, max: null, target: 400, hard: false, weight: 1 },
+    ];
+    const result = await solveFormulation(input({ mode: "lexicographic", constraints }), [A, B], null);
+    expect(result.status).toBe("optimal");
+    expect(result.objectivePerKg).toBeCloseTo(1.25, 6);
+    const cp = result.nutrients.find((row) => row.nutrientId === "cp")?.value ?? 0;
+    expect(cp).toBeCloseTo(200, 4);
+    expect(result.stages?.map((stage) => stage.name)).toContain("least-cost");
+  });
+
+  it("multi-objective mode trades cost against target deviation", async () => {
+    const constraints: FormulationInput["constraints"] = [
+      { nutrientId: "cp", enabled: true, min: 200, max: null, hard: true, weight: 1 },
+      { nutrientId: "cp", enabled: true, min: null, max: null, target: 400, hard: false, weight: 1 },
+    ];
+    const result = await solveFormulation(
+      input({ mode: "multi-objective", constraints, objective: { costWeight: 1, deviationWeight: 10000 } }),
+      [A, B],
+      null,
+    );
+    expect(result.status).toBe("optimal");
+    const cp = result.nutrients.find((row) => row.nutrientId === "cp")?.value ?? 0;
+    expect(cp).toBeGreaterThan(200);
+    expect(cp).toBeLessThanOrEqual(400 + 1e-6);
+  });
+});

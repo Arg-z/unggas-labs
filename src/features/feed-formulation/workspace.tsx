@@ -11,6 +11,7 @@ import { createDefaultInput, applyProfile } from "@/features/feed-formulation/de
 import { allIngredients, loadSaved, saveFormulation, saveLastResult, profileFromInput } from "@/features/feed-formulation/storage";
 import { useOptimizer } from "@/features/feed-formulation/use-optimizer";
 import { resultToCsv, resultToJson, downloadText } from "@/lib/optimization/report";
+import { buildPdf, buildXlsx, downloadBytes } from "@/lib/optimization/export";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -105,7 +106,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
     }));
   }
 
-  function setConstraintNumber(nutrientId: NutrientId, field: "min" | "max", raw: string) {
+  function setConstraintNumber(nutrientId: NutrientId, field: "min" | "max" | "target", raw: string) {
     const parsed = raw.trim() === "" ? null : Number(raw);
     const canonical = parsed === null || !Number.isFinite(parsed) ? null : displayToCanonical(nutrientId, parsed);
     updateConstraint(nutrientId, { [field]: canonical });
@@ -130,6 +131,18 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
   function exportCsv() {
     if (!optimizer.result) return;
     downloadText(`${input.name.replace(/\W+/g, "-").toLowerCase()}.csv`, resultToCsv(optimizer.result), "text/csv;charset=utf-8");
+  }
+
+  async function exportPdf() {
+    if (!optimizer.result) return;
+    const bytes = await buildPdf(optimizer.result);
+    downloadBytes(`${input.name.replace(/\W+/g, "-").toLowerCase()}.pdf`, bytes, "application/pdf");
+  }
+
+  async function exportXlsx() {
+    if (!optimizer.result) return;
+    const bytes = await buildXlsx(optimizer.result);
+    downloadBytes(`${input.name.replace(/\W+/g, "-").toLowerCase()}.xlsx`, bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   }
 
   const result = optimizer.result;
@@ -178,8 +191,23 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
           <Field label="Mode" htmlFor="ff-mode">
             <Select id="ff-mode" value={input.mode} onChange={(event) => setInput({ ...input, mode: event.target.value as FormulationInput["mode"] })}>
               <option value="least-cost">Least-cost optimization</option>
+              <option value="target">Target nutrient optimization</option>
+              <option value="lexicographic">Lexicographic: cost then targets</option>
+              <option value="multi-objective">Multi-objective weighted</option>
               <option value="manual">Manual formulation</option>
             </Select>
+          </Field>
+          <Field label="Data policy" htmlFor="ff-policy" hint={input.dataPolicy === "production" ? "Only verified ingredient data can be used. Current reference data are secondary, so production mode will reject them." : undefined}>
+            <Select id="ff-policy" value={input.dataPolicy ?? "draft"} onChange={(event) => setInput({ ...input, dataPolicy: event.target.value as FormulationInput["dataPolicy"] })}>
+              <option value="draft">Draft (secondary data allowed)</option>
+              <option value="production">Production (verified data only)</option>
+            </Select>
+          </Field>
+          <Field label="Cost weight" htmlFor="ff-cost-weight">
+            <Input id="ff-cost-weight" type="number" min={0} step="any" value={input.objective?.costWeight ?? 1} onChange={(event) => setInput({ ...input, objective: { costWeight: Number(event.target.value), deviationWeight: input.objective?.deviationWeight ?? 1 } })} />
+          </Field>
+          <Field label="Deviation weight" htmlFor="ff-dev-weight">
+            <Input id="ff-dev-weight" type="number" min={0} step="any" value={input.objective?.deviationWeight ?? 1} onChange={(event) => setInput({ ...input, objective: { costWeight: input.objective?.costWeight ?? 1, deviationWeight: Number(event.target.value) } })} />
           </Field>
           <div className="flex items-end gap-2 md:col-span-2">
             <Button onClick={run} disabled={optimizer.running || catalogue.length === 0}>
@@ -256,7 +284,7 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] text-sm">
             <thead className="bg-surface-2 text-left text-xs text-muted">
-              <tr><th className="p-2">Use</th><th className="p-2">Nutrient</th><th className="p-2">Unit</th><th className="p-2">Minimum</th><th className="p-2">Maximum</th></tr>
+              <tr><th className="p-2">Use</th><th className="p-2">Nutrient</th><th className="p-2">Unit</th><th className="p-2">Minimum</th><th className="p-2">Maximum</th><th className="p-2">Target</th><th className="p-2">Hard</th><th className="p-2">Weight</th></tr>
             </thead>
             <tbody>
               {displayConstraints.map((constraint) => {
@@ -266,8 +294,11 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
                     <td className="p-2"><input type="checkbox" aria-label={`Constrain ${nutrient.label.en}`} checked={constraint.enabled} onChange={(event) => updateConstraint(constraint.nutrientId, { enabled: event.target.checked })} /></td>
                     <td className="p-2 font-medium">{nutrient.label[locale]}</td>
                     <td className="p-2 text-muted">{nutrient.displayUnit}</td>
-                    <td className="p-2"><Input className="h-8 w-28" type="number" min={0} step="any" value={constraint.min === null || constraint.min === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.min)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "min", event.target.value)} /></td>
-                    <td className="p-2"><Input className="h-8 w-28" type="number" min={0} step="any" value={constraint.max === null || constraint.max === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.max)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "max", event.target.value)} /></td>
+                    <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.min === null || constraint.min === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.min)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "min", event.target.value)} /></td>
+                    <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.max === null || constraint.max === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.max)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "max", event.target.value)} /></td>
+                    <td className="p-2"><Input className="h-8 w-24" type="number" min={0} step="any" value={constraint.target === null || constraint.target === undefined ? "" : canonicalToDisplay(constraint.nutrientId, constraint.target)} onChange={(event) => setConstraintNumber(constraint.nutrientId, "target", event.target.value)} /></td>
+                    <td className="p-2"><input type="checkbox" aria-label={`Hard ${nutrient.label.en}`} checked={constraint.hard} onChange={(event) => updateConstraint(constraint.nutrientId, { hard: event.target.checked })} /></td>
+                    <td className="p-2"><Input className="h-8 w-20" type="number" min={0} step="any" value={constraint.weight ?? 1} onChange={(event) => updateConstraint(constraint.nutrientId, { weight: Number(event.target.value) })} /></td>
                   </tr>
                 );
               })}
@@ -291,6 +322,8 @@ export function FeedWorkspace({ locale }: { locale: Locale }) {
                 <Button size="sm" variant="outline" onClick={save} disabled={result.status !== "optimal" && result.status !== "feasible"}><Save className="h-3.5 w-3.5" /> Save</Button>
                 <Button size="sm" variant="outline" onClick={exportJson}><Download className="h-3.5 w-3.5" /> JSON</Button>
                 <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-3.5 w-3.5" /> CSV</Button>
+                <Button size="sm" variant="outline" onClick={() => void exportXlsx()}><Download className="h-3.5 w-3.5" /> XLSX</Button>
+                <Button size="sm" variant="outline" onClick={() => void exportPdf()}><Download className="h-3.5 w-3.5" /> PDF</Button>
                 <Button size="sm" variant="outline" onClick={() => window.print()}>Print</Button>
               </div>
             </div>

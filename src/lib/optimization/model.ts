@@ -10,34 +10,48 @@ import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 
 export interface LpVariable {
   index: number;
-  ingredientId: string;
+  role: "ingredient" | "deviation";
+  ingredientId?: string;
   name: string;
+  /** Objective coefficient after mode weighting. */
   costPerKg: number;
+  /** Actual ingredient price, used for cost reporting and the cost cap. */
+  pricePerKg: number;
   lowerFraction: number;
   upperFraction: number;
   minPct: number;
   maxPct: number;
   fixedPct: number | null;
+  nutrientId?: NutrientId;
+  target?: number;
+  scale?: number;
 }
 
 export interface LpRow {
   id: string;
   label: string;
-  kind: "mass" | "nutrient" | "manual";
+  kind: "mass" | "nutrient" | "soft" | "cost-cap";
   nutrientId?: NutrientId;
   coefficients: number[];
   lower: number | null;
   upper: number | null;
 }
 
+export interface BuildOptions {
+  lexStage?: "cost" | "deviation";
+  costCap?: number | null;
+}
+
 export interface BuiltModel {
   input: FormulationInput;
   ingredients: Ingredient[];
   variables: LpVariable[];
+  ingredientVariables: LpVariable[];
   rows: LpRow[];
   warnings: string[];
   errors: string[];
   profile: RequirementProfile | null;
+  objective: { costWeight: number; deviationWeight: number; costNormalizer: number };
 }
 
 const EPS = 1e-9;
@@ -84,7 +98,7 @@ export function validateSelection(
   return errors;
 }
 
-export function buildModel(input: FormulationInput, catalogue: Ingredient[]): BuiltModel {
+export function buildModel(input: FormulationInput, catalogue: Ingredient[], options: BuildOptions = {}): BuiltModel {
   const warnings: string[] = [];
   const errors: string[] = [];
   const byId = Object.fromEntries(catalogue.map((ingredient) => [ingredient.id, ingredient]));
@@ -114,8 +128,11 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[]): Bu
       continue;
     }
     errors.push(...validateSelection(selection, ingredient, input.batchKg));
-    if (ingredient.verificationStatus === "unverified") {
-      warnings.push(`${ingredient.name.en}: nutrient data are unverified.`);
+    if (ingredient.verificationStatus !== "verified") {
+      warnings.push(`${ingredient.name.en}: nutrient data are ${ingredient.verificationStatus}; formulation is not production-validated data.`);
+      if (input.dataPolicy === "production") {
+        errors.push(`${ingredient.name.en}: production policy requires verified ingredient data, but status is ${ingredient.verificationStatus}.`);
+      }
     }
 
     let maxPct = selection.maxPct;
@@ -126,16 +143,16 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[]): Bu
     const lowerPct = fixed ?? selection.minPct;
     const upperPct = fixed ?? maxPct;
     if (lowerPct > upperPct + EPS) {
-      errors.push(
-        `${ingredient.name.en}: available stock or fixed inclusion makes the lower bound exceed the upper bound.`,
-      );
+      errors.push(`${ingredient.name.en}: stock or fixed inclusion makes the lower bound exceed the upper bound.`);
     }
 
     variables.push({
       index: variables.length,
+      role: "ingredient",
       ingredientId: ingredient.id,
       name: ingredient.name.en,
       costPerKg: selection.pricePerKg,
+      pricePerKg: selection.pricePerKg,
       lowerFraction: lowerPct / 100,
       upperFraction: upperPct / 100,
       minPct: selection.minPct,
@@ -146,32 +163,77 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[]): Bu
     selected.push({ ...selection, maxPct });
   }
 
-  const rows: LpRow[] = [];
-  const coefficients = variables.map(() => 1);
-  rows.push({
-    id: "mass",
-    label: "Mass balance (Σxᵢ = 1)",
-    kind: "mass",
-    coefficients,
-    lower: 1,
-    upper: 1,
-  });
+  const ingredientVariables = variables.slice();
+  const includeSoft =
+    input.mode === "target" ||
+    input.mode === "multi-objective" ||
+    (input.mode === "lexicographic" && options.lexStage === "deviation");
+  const objective = {
+    costWeight: input.objective?.costWeight ?? (input.mode === "target" ? 0 : 1),
+    deviationWeight: input.objective?.deviationWeight ?? 1,
+    costNormalizer: 1,
+  };
+  const enabledPrices = ingredientVariables.map((variable) => variable.costPerKg).filter((price) => price > 0);
+  objective.costNormalizer =
+    enabledPrices.length === 0 ? 1 : enabledPrices.reduce((sum, price) => sum + price, 0) / enabledPrices.length;
 
-  const minSum = variables.reduce((total, variable) => total + variable.lowerFraction, 0);
-  const maxSum = variables.reduce((total, variable) => total + variable.upperFraction, 0);
-  if (minSum > 1 + EPS) {
-    errors.push("Minimum inclusion constraints sum to more than 100% of the batch.");
+  for (const variable of ingredientVariables) {
+    if (input.mode === "target" || options.lexStage === "deviation") variable.costPerKg = 0;
+    else if (input.mode === "multi-objective") variable.costPerKg = (objective.costWeight * variable.costPerKg) / objective.costNormalizer;
   }
-  if (maxSum < 1 - EPS) {
-    errors.push("Maximum inclusion constraints cannot reach 100% of the batch.");
+
+  const softTargets: { constraint: ConstraintSetting; deviationIndex: number }[] = [];
+  if (includeSoft) {
+    for (const constraint of input.constraints) {
+      if (!constraint.enabled || constraint.hard) continue;
+      if (constraint.target === null || constraint.target === undefined) continue;
+      if (!Number.isFinite(constraint.target) || constraint.target < 0) {
+        errors.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: target must be finite and non-negative.`);
+        continue;
+      }
+      const scale = Math.max(Math.abs(constraint.target), 1);
+      const weight = constraint.weight ?? 1;
+      if (!Number.isFinite(weight) || weight <= 0) {
+        errors.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: objective weight must be positive.`);
+        continue;
+      }
+      const deviationIndex = variables.length;
+variables.push({
+        index: deviationIndex,
+        role: "deviation",
+        name: `${NUTRIENT_BY_ID[constraint.nutrientId].short} deviation`,
+        costPerKg: (objective.deviationWeight * weight) / scale,
+        pricePerKg: 0,
+        lowerFraction: 0,
+        upperFraction: 1_000_000,
+        minPct: 0,
+        maxPct: 100,
+        fixedPct: null,
+        nutrientId: constraint.nutrientId,
+        target: constraint.target,
+        scale,
+      });
+      softTargets.push({ constraint, deviationIndex });
+    }
   }
+
+  const zeros = variables.map(() => 0);
+  const rows: LpRow[] = [];
+  const massCoefficients = zeros.slice();
+  for (const variable of ingredientVariables) massCoefficients[variable.index] = 1;
+  rows.push({ id: "mass", label: "Mass balance (Σxᵢ = 1)", kind: "mass", coefficients: massCoefficients, lower: 1, upper: 1 });
+
+  const minSum = ingredientVariables.reduce((total, variable) => total + variable.lowerFraction, 0);
+  const maxSum = ingredientVariables.reduce((total, variable) => total + variable.upperFraction, 0);
+  if (minSum > 1 + EPS) errors.push("Minimum inclusion constraints sum to more than 100% of the batch.");
+  if (maxSum < 1 - EPS) errors.push("Maximum inclusion constraints cannot reach 100% of the batch.");
 
   for (const constraint of input.constraints) {
     if (!constraint.enabled) continue;
     if (!constraint.hard) {
-      warnings.push(
-        `${NUTRIENT_BY_ID[constraint.nutrientId].short}: soft constraints are not supported in least-cost mode and were ignored.`,
-      );
+      if (!includeSoft) {
+        warnings.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: soft target ignored in ${input.mode} mode.`);
+      }
       continue;
     }
     const min = constraint.min ?? null;
@@ -186,17 +248,13 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[]): Bu
     if (min !== null && max !== null && min > max + EPS) {
       errors.push(`${NUTRIENT_BY_ID[constraint.nutrientId].short}: minimum exceeds maximum.`);
     }
-
-    const rowCoefficients: number[] = [];
-    for (let index = 0; index < variables.length; index += 1) {
-      const value = ingredients[index].nutrients[constraint.nutrientId];
+    const rowCoefficients = zeros.slice();
+    for (const variable of ingredientVariables) {
+      const value = ingredients[variable.index].nutrients[constraint.nutrientId];
       if (value === null || value === undefined) {
-        errors.push(
-          `${ingredients[index].name.en}: no ${NUTRIENT_BY_ID[constraint.nutrientId].short} value. Disable the ingredient or remove the constraint.`,
-        );
-        rowCoefficients.push(0);
+        errors.push(`${ingredients[variable.index].name.en}: no ${NUTRIENT_BY_ID[constraint.nutrientId].short} value. Disable the ingredient or remove the constraint.`);
       } else {
-        rowCoefficients.push(value);
+        rowCoefficients[variable.index] = value;
       }
     }
     rows.push({
@@ -210,14 +268,65 @@ export function buildModel(input: FormulationInput, catalogue: Ingredient[]): Bu
     });
   }
 
+  for (const soft of softTargets) {
+    const { constraint, deviationIndex } = soft;
+    const target = constraint.target as number;
+    const plus = zeros.slice();
+    const minus = zeros.slice();
+    for (const variable of ingredientVariables) {
+      const value = ingredients[variable.index].nutrients[constraint.nutrientId];
+      if (value === null || value === undefined) {
+        errors.push(`${ingredients[variable.index].name.en}: no ${NUTRIENT_BY_ID[constraint.nutrientId].short} value for a soft target.`);
+        continue;
+      }
+      plus[variable.index] = value;
+      minus[variable.index] = -value;
+    }
+    plus[deviationIndex] = -1;
+    minus[deviationIndex] = -1;
+    rows.push({
+      id: `${constraint.nutrientId}_soft_plus_${rows.length}`,
+      label: `${NUTRIENT_BY_ID[constraint.nutrientId].label.en} target upper`,
+      kind: "soft",
+      nutrientId: constraint.nutrientId,
+      coefficients: plus,
+      lower: null,
+      upper: target,
+    });
+    rows.push({
+      id: `${constraint.nutrientId}_soft_minus_${rows.length}`,
+      label: `${NUTRIENT_BY_ID[constraint.nutrientId].label.en} target lower`,
+      kind: "soft",
+      nutrientId: constraint.nutrientId,
+      coefficients: minus,
+      lower: null,
+      upper: -target,
+    });
+  }
+
+  if (options.lexStage === "deviation" && options.costCap !== null && options.costCap !== undefined) {
+    const costCoefficients = zeros.slice();
+    for (const variable of ingredientVariables) costCoefficients[variable.index] = variable.pricePerKg;
+    rows.push({
+      id: "cost_cap",
+      label: "Cost cap from lexicographic stage 1",
+      kind: "cost-cap",
+      coefficients: costCoefficients,
+      lower: null,
+      upper: options.costCap,
+    });
+  }
+
   return {
     input: { ...input, selections: selected },
     ingredients,
     variables,
+    ingredientVariables,
     rows,
     warnings,
     errors,
     profile: null,
+    objective,
   };
 }
 
@@ -225,9 +334,9 @@ export function buildModelFromProfile(
   input: FormulationInput,
   catalogue: Ingredient[],
   profile: RequirementProfile | null,
+  options: BuildOptions = {},
 ): BuiltModel {
-  const model = buildModel(input, catalogue);
-  return { ...model, profile };
+  return { ...buildModel(input, catalogue, options), profile };
 }
 
 export function defaultConstraintsForProfile(profile: RequirementProfile | null): ConstraintSetting[] {
@@ -240,6 +349,7 @@ export function defaultConstraintsForProfile(profile: RequirementProfile | null)
       max: constraint?.max ?? null,
       target: constraint?.target ?? null,
       hard: true,
+      weight: 1,
     };
   });
 }

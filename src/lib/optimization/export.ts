@@ -1,0 +1,282 @@
+import type { Ingredient, SolveResult, NutrientId } from "@/lib/nutrition/types";
+import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
+import { canonicalToDisplay, formatMoney, formatNumber } from "@/lib/nutrition/conversions";
+import { FEED_REFERENCES } from "@/data/feed/references";
+
+const MAX_IMPORT_BYTES = 2_000_000;
+const CORE: NutrientId[] = ["me", "cp", "ca", "avP", "lys", "met", "mcy", "thr", "trp", "na", "cl"];
+
+function safeText(value: string): string {
+  return value.replace(/[^\x20-\x7E]/g, " ");
+}
+
+export async function buildPdf(result: SolveResult): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  doc.setTitle(`UnggasLabs Feed Formulation - ${result.input.name}`);
+  doc.setAuthor("UnggasLabs");
+  doc.setSubject("Feed formulation report");
+  let page = doc.addPage([595, 842]);
+  let y = 800;
+  const margin = 48;
+
+  const line = (text: string, options: { bold?: boolean; size?: number; color?: boolean } = {}) => {
+    const size = options.size ?? 10;
+    if (y < 55) {
+      page = doc.addPage([595, 842]);
+      y = 800;
+    }
+    page.drawText(safeText(text), {
+      x: margin,
+      y,
+      size,
+      font: options.bold ? bold : regular,
+      color: options.color ? rgb(0.65, 0.1, 0.1) : rgb(0.08, 0.12, 0.11),
+    });
+    y -= size + 5;
+  };
+  const rule = () => {
+    if (y < 60) {
+      page = doc.addPage([595, 842]);
+      y = 800;
+    }
+    page.drawLine({ start: { x: margin, y }, end: { x: 547, y }, thickness: 0.5, color: rgb(0.8, 0.85, 0.83) });
+    y -= 12;
+  };
+
+  line("UnggasLabs Feed Formulation Engine", { bold: true, size: 18 });
+  line("Precision Nutrition Through Mathematical Optimization", { size: 9 });
+  rule();
+  line("Formulation summary", { bold: true, size: 13 });
+  line(`Name: ${result.input.name}`);
+  line(`Status: ${result.status} | Solver: ${result.solver.name} ${result.solver.version}`);
+  line(`Batch: ${formatNumber(result.batchKg, 2)} kg | Cost/kg: ${result.objectivePerKg === null ? "-" : formatMoney(result.objectivePerKg)}`);
+  line(`Mode: ${result.input.mode} | Species: ${result.input.species} | Profile: ${result.input.profileId ?? "custom"}`);
+  line(`Mass balance: ${result.verification ? result.verification.massBalancePct.toFixed(4) : "-"}% | Independent verification: ${result.verification?.passed ? "passed" : "not passed"}`);
+  rule();
+
+  line("Ingredient composition", { bold: true, size: 13 });
+  for (const row of result.composition) {
+    line(`${row.name.en}: ${formatNumber(row.pct, 3)}% = ${formatNumber(row.kg, 2)} kg | ${formatMoney(row.pricePerKg)}/kg | ${formatMoney(row.cost)}/kg`);
+  }
+  rule();
+
+  line("Nutrient composition", { bold: true, size: 13 });
+  for (const row of result.nutrients) {
+    const nutrient = NUTRIENT_BY_ID[row.nutrientId];
+    const value = canonicalToDisplay(row.nutrientId, row.value);
+    const min = row.min === undefined ? "-" : formatNumber(canonicalToDisplay(row.nutrientId, row.min), nutrient.precision);
+    const max = row.max === undefined ? "-" : formatNumber(canonicalToDisplay(row.nutrientId, row.max), nutrient.precision);
+    const target = row.target === undefined ? "-" : formatNumber(canonicalToDisplay(row.nutrientId, row.target), nutrient.precision);
+    line(`${nutrient.label.en}: ${formatNumber(value, nutrient.precision)} ${row.unit} | min ${min} | max ${max} | target ${target} | ${row.status}`);
+  }
+  rule();
+
+  line("Ingredient costs", { bold: true, size: 13 });
+  for (const row of result.composition) {
+    line(`${row.name.en}: ${formatNumber(row.pct, 3)}% x ${formatMoney(row.pricePerKg)} = ${formatMoney(row.cost)} per kg`);
+  }
+  line(`Total per kg: ${result.objectivePerKg === null ? "-" : formatMoney(result.objectivePerKg)}`);
+  line(`Total batch: ${result.verification ? formatMoney(result.verification.costTotal) : "-"}`);
+  rule();
+
+  line("Solver metadata and limitations", { bold: true, size: 13 });
+  line(`Timing: ${result.timingMs.toFixed(1)} ms | Variables: ${result.model.variables} | Constraints: ${result.model.constraints}`);
+  if (result.stages?.length) line(`Stages: ${result.stages.map((stage) => `${stage.name}=${stage.status}`).join(", ")}`);
+  line("Constraint set: " + result.input.constraints.filter((item) => item.enabled).map((item) => `${NUTRIENT_BY_ID[item.nutrientId].short}${item.hard ? "-hard" : "-soft"}`).join(", "));
+  rule();
+
+  line("Scientific references", { bold: true, size: 13 });
+  for (const reference of FEED_REFERENCES) line(`[${reference.id}] ${reference.authors} (${reference.year}). ${reference.title}. ${reference.source}.${reference.url ? ` ${reference.url}` : ""}`);
+  rule();
+
+  line("Disclaimer", { bold: true, size: 13 });
+  line("This report is the output of a linear program using the entered data. It is not a guarantee of biological performance, safety or profitability. Ingredient analyses, anti-nutritional factors, processing, mycotoxins, digestibility, animal health and local regulation must be reviewed by a qualified poultry nutritionist before use.");
+  line("Reference nutrient values in this build are secondary transcriptions and are not laboratory results.");
+
+  return await doc.save();
+}
+
+export async function buildXlsx(result: SolveResult): Promise<Uint8Array> {
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "UnggasLabs";
+  workbook.created = new Date();
+
+  const summary = workbook.addWorksheet("Formulation Summary");
+  summary.addRows([
+    ["UnggasLabs Feed Formulation Engine"],
+    ["Formulation", result.input.name],
+    ["Status", result.status],
+    ["Mode", result.input.mode],
+    ["Species", result.input.species],
+    ["Profile", result.input.profileId ?? "custom"],
+    ["Batch kg", result.batchKg],
+    ["Cost per kg", result.objectivePerKg ?? ""],
+    ["Batch cost", result.verification?.costTotal ?? ""],
+    ["Mass balance %", result.verification?.massBalancePct ?? ""],
+    ["Verification", result.verification?.passed ? "passed" : "not passed"],
+    ["Solver", result.solver.name],
+    ["Solver version", result.solver.version],
+    ["Timing ms", result.timingMs],
+    ["Message", result.message],
+  ]);
+
+  const composition = workbook.addWorksheet("Ingredient Composition");
+  composition.addRow(["Ingredient", "Inclusion %", "Mass kg", "Price per kg", "Cost contribution"]);
+  for (const row of result.composition) composition.addRow([row.name.en, row.pct, row.kg, row.pricePerKg, row.cost]);
+
+  const nutrients = workbook.addWorksheet("Nutrient Composition");
+  nutrients.addRow(["Nutrient", "Value", "Unit", "Minimum", "Maximum", "Target", "Status", "Deviation"]);
+  for (const row of result.nutrients) {
+    const nutrient = NUTRIENT_BY_ID[row.nutrientId];
+    nutrients.addRow([
+      nutrient.label.en,
+      canonicalToDisplay(row.nutrientId, row.value),
+      row.unit,
+      row.min === undefined ? "" : canonicalToDisplay(row.nutrientId, row.min),
+      row.max === undefined ? "" : canonicalToDisplay(row.nutrientId, row.max),
+      row.target === undefined ? "" : canonicalToDisplay(row.nutrientId, row.target),
+      row.status,
+      row.deviation === undefined ? "" : canonicalToDisplay(row.nutrientId, row.deviation),
+    ]);
+  }
+
+  const costs = workbook.addWorksheet("Ingredient Costs");
+  costs.addRow(["Ingredient", "Inclusion %", "Price per kg", "Cost per kg", "Cost for batch"]);
+  for (const row of result.composition) costs.addRow([row.name.en, row.pct, row.pricePerKg, row.cost, row.cost * result.batchKg]);
+  costs.addRow(["Total", 100, "", result.objectivePerKg ?? "", result.verification?.costTotal ?? ""]);
+
+  const constraints = workbook.addWorksheet("Nutrient Constraints");
+  constraints.addRow(["Nutrient", "Enabled", "Hard", "Minimum", "Maximum", "Target", "Weight"]);
+  for (const item of result.input.constraints) {
+    const nutrient = NUTRIENT_BY_ID[item.nutrientId];
+    constraints.addRow([
+      nutrient.label.en,
+      item.enabled,
+      item.hard,
+      item.min === null || item.min === undefined ? "" : canonicalToDisplay(item.nutrientId, item.min),
+      item.max === null || item.max === undefined ? "" : canonicalToDisplay(item.nutrientId, item.max),
+      item.target === null || item.target === undefined ? "" : canonicalToDisplay(item.nutrientId, item.target),
+      item.weight ?? 1,
+    ]);
+  }
+
+  const references = workbook.addWorksheet("Scientific References");
+  references.addRow(["ID", "Authors", "Year", "Title", "Source", "URL", "Note"]);
+  for (const reference of FEED_REFERENCES) {
+    references.addRow([reference.id, reference.authors, reference.year, reference.title, reference.source, reference.url ?? "", reference.note ?? ""]);
+  }
+
+  const metadata = workbook.addWorksheet("Solver Metadata");
+  metadata.addRow(["Field", "Value"]);
+  metadata.addRow(["Solver", result.solver.name]);
+  metadata.addRow(["Solver version", result.solver.version]);
+  metadata.addRow(["WASM", result.solver.wasm]);
+  metadata.addRow(["Variables", result.model.variables]);
+  metadata.addRow(["Constraints", result.model.constraints]);
+  metadata.addRow(["Nonzeros", result.model.nonZeros]);
+  metadata.addRow(["Timing ms", result.timingMs]);
+  metadata.addRow(["Stages", result.stages?.map((stage) => `${stage.name}:${stage.status}`).join(", ") ?? ""]);
+  metadata.addRow(["Disclaimer", "Calculated result. Verify data and consult a qualified poultry nutritionist."]);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new Uint8Array(buffer);
+}
+
+export function downloadBytes(filename: string, bytes: Uint8Array, mime: string): void {
+  const blob = new Blob([bytes as BlobPart], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function parseIngredientXlsx(file: File): Promise<{ ingredients: Ingredient[]; rejected: number }> {
+  if (file.size > MAX_IMPORT_BYTES) throw new Error("File is larger than 2 MB.");
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await file.arrayBuffer());
+  const sheet = workbook.getWorksheet("Ingredients") ?? workbook.worksheets[0];
+  if (!sheet) throw new Error("Workbook has no worksheet.");
+  const header: string[] = [];
+  sheet.getRow(1).eachCell((cell, column) => {
+    header[column - 1] = String(cell.value ?? "").trim();
+  });
+  if (!header.includes("name_en") || !header.includes("price_per_kg")) {
+    throw new Error("Workbook must contain name_en and price_per_kg headers.");
+  }
+  const ingredients: Ingredient[] = [];
+  let rejected = 0;
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const record: Record<string, string> = {};
+    row.eachCell((cell, column) => {
+      if (cell.type === ExcelJS.ValueType.Formula) {
+        record.__formula = "1";
+        return;
+      }
+      record[header[column - 1]] = String(cell.value ?? "").trim();
+    });
+    if (record.__formula) {
+      rejected += 1;
+      return;
+    }
+    const price = Number(record.price_per_kg);
+    if (!record.name_en || !Number.isFinite(price) || price < 0) {
+      rejected += 1;
+      return;
+    }
+    const nutrients: Ingredient["nutrients"] = {};
+    for (const nutrientId of CORE) {
+      const raw = record[nutrientId];
+      nutrients[nutrientId] = raw ? Number(raw) : null;
+      if (raw && !Number.isFinite(Number(raw))) nutrients[nutrientId] = null;
+    }
+    ingredients.push({
+      id: `custom-${Date.now().toString(36)}-${ingredients.length}`,
+      name: { en: record.name_en, id: record.name_id || record.name_en },
+      category: (record.category as Ingredient["category"]) || "energy",
+      nutrients,
+      pricePerKg: price,
+      currency: "IDR",
+      priceAsOf: null,
+      minInclusionPct: 0,
+      maxInclusionPct: 100,
+      sourceRef: "local-user",
+      sourceDetail: "Imported from user XLSX.",
+      dataQuality: "user",
+      verificationStatus: "unverified",
+      lastVerified: null,
+      datasetVersion: "local-1",
+      official: false,
+    });
+  });
+  return { ingredients, rejected };
+}
+
+export async function buildIngredientXlsx(ingredients: Ingredient[]): Promise<Uint8Array> {
+  const ExcelJS = (await import("exceljs")).default;
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Ingredients");
+  sheet.addRow(["id", "name_en", "name_id", "category", "price_per_kg", ...CORE, "source", "data_quality", "verification"]);
+  for (const ingredient of ingredients) {
+    sheet.addRow([
+      ingredient.id,
+      ingredient.name.en,
+      ingredient.name.id,
+      ingredient.category,
+      ingredient.pricePerKg,
+      ...CORE.map((nutrientId) => ingredient.nutrients[nutrientId] ?? ""),
+      ingredient.sourceRef,
+      ingredient.dataQuality,
+      ingredient.verificationStatus,
+    ]);
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new Uint8Array(buffer);
+}

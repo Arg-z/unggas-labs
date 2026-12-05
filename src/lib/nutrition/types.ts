@@ -109,7 +109,12 @@ export interface FeedReference {
   note?: string;
 }
 
-export type FormulationMode = "least-cost" | "manual";
+export type FormulationMode =
+  | "least-cost"
+  | "manual"
+  | "target"
+  | "lexicographic"
+  | "multi-objective";
 
 export interface IngredientSelection {
   ingredientId: string;
@@ -129,6 +134,13 @@ export interface ConstraintSetting {
   max?: number | null;
   target?: number | null;
   hard: boolean;
+  /** Relative weight for soft-target deviation. Defaults to 1. */
+  weight?: number | null;
+}
+
+export interface ObjectiveWeights {
+  costWeight: number;
+  deviationWeight: number;
 }
 
 export interface FormulationInput {
@@ -140,6 +152,9 @@ export interface FormulationInput {
   selections: IngredientSelection[];
   constraints: ConstraintSetting[];
   manualPct: Record<string, number>;
+  objective?: ObjectiveWeights;
+  /** Draft allows secondary data; production refuses any non-verified ingredient. */
+  dataPolicy?: "draft" | "production";
   notes?: string;
 }
 
@@ -169,6 +184,7 @@ export interface NutrientResultRow {
   min?: number;
   max?: number;
   target?: number;
+  deviation?: number;
   status: "within" | "below-min" | "above-max" | "not-evaluated";
   sourceContribution: { ingredientId: string; value: number }[];
 }
@@ -197,6 +213,7 @@ export interface SolveResult {
   diagnostics: string[];
   duals: DualInfo[] | null;
   solver: { name: string; version: string; wasm: boolean };
+  stages?: { name: string; status: SolverStatus; objective: number | null }[];
   timingMs: number;
   model: {
     variables: number;

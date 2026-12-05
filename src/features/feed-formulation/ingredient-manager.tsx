@@ -7,6 +7,7 @@ import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { INGREDIENTS } from "@/data/feed/ingredients";
 import { loadCustomIngredients, saveCustomIngredients } from "@/features/feed-formulation/storage";
 import { customIngredientTemplate } from "@/features/feed-formulation/defaults";
+import { buildIngredientXlsx, downloadBytes, parseIngredientXlsx } from "@/lib/optimization/export";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
 import type { Locale } from "@/lib/i18n";
 
@@ -62,6 +63,21 @@ export function IngredientManager({ locale }: { locale: Locale }) {
     anchor.download = "unggaslabs-ingredients.csv";
     anchor.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function exportXlsx() {
+    const bytes = await buildIngredientXlsx([...INGREDIENTS, ...custom]);
+    downloadBytes("unggaslabs-ingredients.xlsx", bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  }
+
+  async function importXlsx(file: File) {
+    try {
+      const parsed = await parseIngredientXlsx(file);
+      persist([...custom, ...parsed.ingredients]);
+      setMessage(`Imported ${parsed.ingredients.length} ingredient(s) from XLSX; rejected ${parsed.rejected} row(s).`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "XLSX import failed.");
+    }
   }
 
   async function importCsv(file: File) {
@@ -121,9 +137,14 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       {message ? <p className="rounded-md border border-line bg-surface-2 px-3 py-2 text-sm text-muted">{message}</p> : null}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={exportCsv}><Download className="h-4 w-4" /> Export CSV</Button>
+        <Button variant="outline" onClick={() => void exportXlsx()}><Download className="h-4 w-4" /> Export XLSX</Button>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
           <Upload className="h-4 w-4" /> Import CSV
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importCsv(file); event.target.value = ""; }} />
+        </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm">
+          <Upload className="h-4 w-4" /> Import XLSX
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importXlsx(file); event.target.value = ""; }} />
         </label>
       </div>
 

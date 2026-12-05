@@ -9,14 +9,14 @@ export function verifySolution(model: BuiltModel, fractions: number[], batchKg: 
   let costPerKg = 0;
   let mass = 0;
 
-  for (const variable of model.variables) {
+  for (const variable of model.ingredientVariables) {
     const value = fractions[variable.index];
     if (!Number.isFinite(value)) {
       inclusionViolations.push(`${variable.name}: non-finite solution value.`);
       continue;
     }
     mass += value;
-    costPerKg += value * variable.costPerKg;
+    costPerKg += value * variable.pricePerKg;
     if (value < variable.lowerFraction - TOLERANCE) {
       inclusionViolations.push(`${variable.name}: below minimum inclusion.`);
     }
