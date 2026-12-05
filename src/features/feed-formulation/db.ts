@@ -61,7 +61,10 @@ function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed."));
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error ?? new Error("IndexedDB open failed."));
+    };
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("formulations")) db.createObjectStore("formulations", { keyPath: "id" });
@@ -74,7 +77,9 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => {
       const db = request.result;
-      db.onversionchange = () => db.close();
+      const release = () => { dbPromise = null; };
+      db.onversionchange = () => { db.close(); release(); };
+      db.onclose = release;
       try {
         const tx = db.transaction("metadata", "readwrite");
         tx.objectStore("metadata").put({ key: "schemaVersion", value: String(DB_VERSION) });
@@ -83,7 +88,10 @@ function openDb(): Promise<IDBDatabase> {
       }
       resolve(db);
     };
-    request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open tab. Close other tabs and retry."));
+    request.onblocked = () => {
+      dbPromise = null;
+      reject(new Error("IndexedDB upgrade is blocked by another open tab. Close other tabs and retry."));
+    };
   });
   return dbPromise;
 }
@@ -117,13 +125,17 @@ async function getAll<T>(store: string): Promise<T[]> {
 async function put<T>(store: string, value: T): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(store, "readwrite");
-  await requestToPromise(tx.objectStore(store).put(value as unknown as Record<string, unknown>));
+  const done = transactionOutcome(tx, "Write");
+  tx.objectStore(store).put(value as unknown as Record<string, unknown>);
+  await done;
 }
 
 async function remove(store: string, id: string): Promise<void> {
   const db = await openDb();
   const tx = db.transaction(store, "readwrite");
-  await requestToPromise(tx.objectStore(store).delete(id));
+  const done = transactionOutcome(tx, "Delete");
+  tx.objectStore(store).delete(id);
+  await done;
 }
 
 async function getPreference<T>(key: string): Promise<T | null> {
@@ -266,14 +278,24 @@ export async function saveFormulationAsync(
     input: JSON.parse(JSON.stringify(input)),
     result: JSON.parse(JSON.stringify(result)),
   };
-  await put("formulations", record);
-  await put("history", {
-    id: `${record.id}-${now}`,
-    formulationId: record.id,
-    timestamp: now,
-    snapshot: JSON.parse(JSON.stringify(record)),
-  } satisfies HistoryEntry);
-  await setPreference("lastResult", result);
+  const db = await openDb();
+  const tx = db.transaction(["formulations", "history", "preferences"], "readwrite");
+  const done = transactionOutcome(tx, "Save formulation");
+  try {
+    tx.objectStore("formulations").put(record);
+    tx.objectStore("history").put({
+      id: `${record.id}-${now}`,
+      formulationId: record.id,
+      timestamp: now,
+      snapshot: JSON.parse(JSON.stringify(record)),
+    } satisfies HistoryEntry);
+    tx.objectStore("preferences").put({ key: "lastResult", value: result });
+  } catch (error) {
+    try { tx.abort(); } catch { /* outcome carries the real state */ }
+    await done.catch(() => undefined);
+    throw error instanceof Error ? error : new Error("Formulation could not be saved.");
+  }
+  await done;
   return record;
 }
 
