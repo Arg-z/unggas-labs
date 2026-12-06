@@ -5,11 +5,11 @@
 | Mission | Master Execution Mission 004 — Product 004 Egg Quality Laboratory |
 | Branch | `mission-004-egg-quality-laboratory` |
 | Accepted starting revision | `e2017b6` (branched from it; ancestry verified: `796f2f9` and `7e233c4` are ancestors) |
-| Current source revision | `e2017b6` (no source commits yet) |
-| Current evidence revision | `e2017b6` |
+| Current source revision | `579d857` |
+| Current evidence revision | `579d857` + Checkpoint A files (uncommitted at edit time) |
 | Feature freeze | NOT ACTIVE (activates at Checkpoint K) |
-| Current checkpoint | A — Scientific foundation and product charter |
-| Completed checkpoints | none yet |
+| Current checkpoint | B — Data architecture |
+| Completed checkpoints | A — scientific foundation (registry v1.0.0: 16 APPROVED, 2 RESTRICTED formulas, 2 RESTRICTED interpretations, 3 DEFERRED; acceptance criteria LOCKED by principal: A1–A16, B1–B7, C1–C4, D1–D7 mandatory, O1–O6 optional) |
 | Deferred work | advanced inference (ANOVA, mixed models, post-hoc) reserved for Product 006; CV/IoT out of scope |
 | Scientific restrictions | no fabricated references/DOIs/thresholds; no universal cross-species claims; no auto-applying chicken grading to quail/duck/goose; owner's quail dataset unavailable — do not depend on it |
 | Licensing restrictions | inherited from Products 001–003; per-formula redistribution assessment in the formula registry |
@@ -33,4 +33,7 @@
 
 ## Exact next executable action
 
-Checkpoint A: Scientific Engineer produces the six `research/egg-quality/*.md` foundations; principal reconciles and locks mandatory acceptance criteria before any implementation.
+Checkpoint B: developer designs and implements the versioned, typed Product 004 data architecture
+(schemas + isolated versioned IndexedDB boundary) under `src/features/egg-quality/`, per the
+locked registry conventions (canonical units g/mm/cm³/cm²/g/cm³/N, missing-stays-missing,
+observation-type contract).
