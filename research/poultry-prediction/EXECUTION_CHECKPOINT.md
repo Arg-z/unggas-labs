@@ -106,3 +106,17 @@
 - `/var/tmp/p3-final-tc.log`, `/var/tmp/p3-final-lint.log`
 - `/var/tmp/p3-aa-build.log` — isolated build PASS
 - Commits: `d78a7f2`, `74807bf`, `404afb6`, `42b24e0`, `837cc11`, `44f293a`, `aa1f9dd`
+
+## Resume 2026-12-06 — integration commit `4149483`
+
+**Status:** source integration for Phases C–H implemented; Phase I/J evidence not complete.
+
+- Workspace now mounts diagnostics charts, growth curve, residual plot and bounded batch prediction/export.
+- DFI/CFI, FCR and egg-production/forecast workspaces are routed and functional.
+- Model import verifies the runtime-bound hash and downgrades unreviewed trust claims; comparison, history and atomic backup/restore UIs are wired.
+- Tree/RF/Richards are explicitly rejected and documented in `TREE_RF_DISPOSITION.md`; Phase H inventory is in `PHASE_H_INVENTORY.md`.
+- Focused integration tests: `tests/prediction-integration.test.ts` 7/7 PASS.
+- `pnpm typecheck`: PASS. `pnpm lint`: PASS. `pnpm test`: **238/238 PASS**. Isolated build (`NEXT_DIST_DIR=.next-prod`): PASS.
+- No production deploy, restart, `main` merge or Python backend.
+
+**Next executable action:** on instabox `muse-2`, check out `4149483`, run the complete Playwright Chromium/Firefox/WebKit suite against the production build; then run Lighthouse/accessibility/performance and write the Phase I report and Phase J acceptance register. Do not claim Final QA until those pass.
