@@ -62,6 +62,23 @@ describe("supervised regression", () => {
     expect(() => fitModel(rows, config({ features: [ageFeature, { ...ageFeature, id: "x2" }] }), "polynomial_regression", 2)).toThrow(/one numeric feature/i);
   });
 
+  it("does not penalize the intercept and matches the closed-form ridge solution", () => {
+    const rows: TrainingRow[] = Array.from({ length: 20 }, (_, index) => {
+      const age = index + 1;
+      return { id: `r${index}`, y: 5 + 2 * age, ageDays: age, group: "f1", time: age, raw: { age } };
+    });
+    const lambda = 4;
+    const fitted = fitModel(rows, config({ features: [ageFeature], preprocessing: { numeric: "none", categorical: "one_hot" } }), "ridge_regression", 2, lambda);
+    const xbar = rows.reduce((sum, row) => sum + row.ageDays, 0) / rows.length;
+    const ybar = rows.reduce((sum, row) => sum + row.y, 0) / rows.length;
+    const sxx = rows.reduce((sum, row) => sum + (row.ageDays - xbar) ** 2, 0);
+    const sxy = rows.reduce((sum, row) => sum + (row.ageDays - xbar) * (row.y - ybar), 0);
+    const slope = sxy / (sxx + lambda);
+    const intercept = ybar - slope * xbar;
+    expect(fitted.runtime.coefficients[0]).toBeCloseTo(intercept, 10);
+    expect(fitted.runtime.coefficients[1]).toBeCloseTo(slope, 10);
+  });
+
   it("applies ridge shrinkage without changing the exact unpenalized fit", () => {
     const rows = linearRows();
     const ols = fitModel(rows, config({ features: [ageFeature], preprocessing: { numeric: "standardize", categorical: "one_hot" } }), "multiple_linear_regression");

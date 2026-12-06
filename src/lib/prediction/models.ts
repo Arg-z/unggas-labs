@@ -275,7 +275,10 @@ export function fitModel(rows: TrainingRow[], config: TrainingConfig, family: Mo
     const mean = y.reduce((a, b) => a + b, 0) / y.length;
     return { runtime: { family, targetId: config.targetId, features: config.features, preprocessor, coefficients: [mean], names: ["intercept"], degree: 1, growth: null, covariance: null, residualStdError: Math.sqrt(y.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, y.length - 1)), df: Math.max(1, y.length - 1), ageRange: [Math.min(...rows.map((row) => row.ageDays)), Math.max(...rows.map((row) => row.ageDays))], inputRanges: {} }, warnings };
   }
-  const result = solveLeastSquares(design.x, y, family === "ridge_regression" ? ridge : 0);
+  const ridgeVector = family === "ridge_regression"
+    ? design.x[0].map((_, index) => (index === 0 ? 0 : ridge))
+    : 0;
+  const result = solveLeastSquares(design.x, y, ridgeVector);
   if (result.conditionHint > 1e8) warnings.push("Design matrix is ill-conditioned; coefficients may be unstable.");
   return {
     runtime: {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Download, Search, Trash2 } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
@@ -22,6 +23,7 @@ export function DatasetDetail({ datasetId, locale }: { datasetId: string; locale
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function refresh() {
@@ -41,7 +43,7 @@ export function DatasetDetail({ datasetId, locale }: { datasetId: string; locale
     } finally { setLoading(false); }
   }
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- IndexedDB is read after mount
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- IndexedDB is read after mount
   useEffect(() => { void refresh(); }, [datasetId]);
 
   const filtered = useMemo(() => {
@@ -69,7 +71,7 @@ export function DatasetDetail({ datasetId, locale }: { datasetId: string; locale
     if (!dataset) return;
     try {
       await deleteDataset(dataset.datasetId);
-      window.location.assign("/poultry-prediction/datasets");
+      router.push("/poultry-prediction/datasets");
     } catch (err) { setError(err instanceof Error ? err.message : "Dataset could not be deleted."); }
   }
 
@@ -82,6 +84,7 @@ export function DatasetDetail({ datasetId, locale }: { datasetId: string; locale
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <PageHeader eyebrow={`Product 003 · ${p(locale, "version")} ${version.version}`} title={dataset.name} lead={dataset.description || undefined} />
         <div className="flex flex-wrap gap-2">
+          <Link href="/poultry-prediction/workspace" className="inline-flex min-h-10 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground">Train model</Link>
           <Button variant="outline" onClick={() => void exportJson()}><Download className="h-4 w-4" aria-hidden /> {p(locale, "exportJson")}</Button>
           <Button variant="ghost" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" aria-hidden /> {p(locale, "delete")}</Button>
         </div>

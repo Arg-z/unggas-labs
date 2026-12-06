@@ -3,7 +3,7 @@ import { datasetMetadataSchema, type DatasetMetadata, type DatasetVersion, type 
 import { auditObservations } from "./audit";
 
 const DB_NAME = "unggaslabs-prediction";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export interface StoredDatasetVersion extends DatasetVersion {
   key: string;
@@ -83,6 +83,10 @@ function openDb(): Promise<IDBDatabase> {
       models.createIndex("datasetId", "trainingDatasetId");
       models.createIndex("targetId", "targetId");
       models.createIndex("scientificStatus", "scientificStatus");
+      const predictions = create("predictions", "id");
+      predictions.createIndex("modelId", "modelId");
+      predictions.createIndex("datasetId", "datasetId");
+      predictions.createIndex("createdAt", "createdAt");
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -177,9 +181,11 @@ export async function saveDatasetBundle(bundle: DatasetBundle): Promise<void> {
 
 export async function deleteDataset(datasetId: string): Promise<void> {
   const db = await openDb();
-  const transaction = db.transaction(["datasets", "datasetVersions", "observations", "audits", "imports"], "readwrite");
+  const transaction = db.transaction(["datasets", "datasetVersions", "observations", "audits", "imports", "models"], "readwrite");
   const done = transactionOutcome(transaction, "Delete dataset");
   try {
+    const referenced = await requestToPromise(transaction.objectStore("models").index("datasetId").getAllKeys(datasetId));
+    if (referenced.length > 0) throw new Error(`Dataset is referenced by ${referenced.length} model artifact(s); delete those artifacts first.`);
     transaction.objectStore("datasets").delete(datasetId);
     for (const storeName of ["datasetVersions", "observations", "audits", "imports"] as const) {
       const store = transaction.objectStore(storeName);
@@ -228,7 +234,49 @@ export async function saveModelArtifact(artifact: ModelArtifact): Promise<void> 
 
 export async function listModelArtifacts(): Promise<ModelArtifact[]> {
   const db = await openDb();
-  return (await requestToPromise(db.transaction("models", "readonly").objectStore("models").getAll())) as ModelArtifact[];
+  const rows = (await requestToPromise(db.transaction("models", "readonly").objectStore("models").getAll())) as (ModelArtifact & { key?: string })[];
+  return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function deleteModelArtifact(key: string): Promise<void> {
+  const db = await openDb();
+  const transaction = db.transaction("models", "readwrite");
+  transaction.objectStore("models").delete(key);
+  await transactionOutcome(transaction, "Delete model artifact");
+}
+
+export interface PredictionHistoryRecord {
+  id: string;
+  modelId: string;
+  modelVersion: string;
+  datasetId: string;
+  datasetVersion: number;
+  targetId: string;
+  input: Record<string, number | string | null>;
+  value: number;
+  interval: [number, number] | null;
+  extrapolation: boolean;
+  createdAt: string;
+}
+
+export async function savePredictionHistory(record: PredictionHistoryRecord): Promise<void> {
+  const db = await openDb();
+  const transaction = db.transaction("predictions", "readwrite");
+  transaction.objectStore("predictions").put(record);
+  await transactionOutcome(transaction, "Save prediction history");
+}
+
+export async function listPredictionHistory(): Promise<PredictionHistoryRecord[]> {
+  const db = await openDb();
+  const rows = await requestToPromise(db.transaction("predictions", "readonly").objectStore("predictions").getAll());
+  return (rows as PredictionHistoryRecord[]).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function deletePrediction(id: string): Promise<void> {
+  const db = await openDb();
+  const transaction = db.transaction("predictions", "readwrite");
+  transaction.objectStore("predictions").delete(id);
+  await transactionOutcome(transaction, "Delete prediction");
 }
 
 export function buildAuditForObservations(observations: Observation[]): DatasetAudit {

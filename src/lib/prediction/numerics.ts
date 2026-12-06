@@ -20,18 +20,24 @@ export interface Metrics {
 const EPS = 1e-10;
 
 /** Householder QR least squares with optional ridge penalty. No explicit normal-equation inversion. */
-export function solveLeastSquares(x: number[][], y: number[], ridge = 0): LeastSquaresResult {
+export function solveLeastSquares(x: number[][], y: number[], ridge: number | number[] = 0): LeastSquaresResult {
   if (x.length !== y.length || x.length === 0) throw new Error("Design matrix and response length mismatch.");
   const columns = x[0]?.length ?? 0;
   if (columns === 0) throw new Error("Design matrix has no columns.");
   if (x.some((row) => row.length !== columns)) throw new Error("Design matrix rows have inconsistent length.");
   if (y.some((value) => !Number.isFinite(value))) throw new Error("Response contains non-finite values.");
   if (x.some((row) => row.some((value) => !Number.isFinite(value)))) throw new Error("Design matrix contains non-finite values.");
-  const penalty = Math.max(0, ridge);
-  const rows = x.length + (penalty > 0 ? columns : 0);
+  const penalties = Array.from({ length: columns }, (_, index) => {
+    const value = Array.isArray(ridge) ? ridge[index] ?? 0 : ridge;
+    if (!Number.isFinite(value) || value < 0) throw new Error("Ridge penalty must be a finite non-negative value.");
+    return value;
+  });
+  const penaltyColumns = penalties.map((value, index) => ({ value, index })).filter((item) => item.value > 0);
+  const rows = x.length + penaltyColumns.length;
   const a = Array.from({ length: rows }, (_, rowIndex) => {
     if (rowIndex < x.length) return [...x[rowIndex]];
-    return Array.from({ length: columns }, (_, column) => (column === rowIndex - x.length ? Math.sqrt(penalty) : 0));
+    const penalty = penaltyColumns[rowIndex - x.length];
+    return Array.from({ length: columns }, (_, column) => (column === penalty.index ? Math.sqrt(penalty.value) : 0));
   });
   const b = Array.from({ length: rows }, (_, rowIndex) => (rowIndex < y.length ? y[rowIndex] : 0));
   const originalA = a.map((row) => [...row]);
