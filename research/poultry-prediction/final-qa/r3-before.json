@@ -1,0 +1,39 @@
+{
+  "base": "http://127.0.0.1:3200",
+  "localStorage": {
+    "ul-favorites": "[\"feed-conversion-ratio\"]",
+    "ul-theme": "dark"
+  },
+  "databases": {
+    "unggaslabs-feed": {
+      "version": 3,
+      "stores": {
+        "formulations": 1,
+        "history": 1,
+        "ingredients": 0,
+        "metadata": 1,
+        "preferences": 2,
+        "prices": 0,
+        "profiles": 0
+      }
+    },
+    "unggaslabs-prediction": {
+      "version": 2,
+      "stores": {
+        "audits": 1,
+        "datasetVersions": 1,
+        "datasets": 1,
+        "imports": 1,
+        "models": 1,
+        "observations": 32,
+        "predictions": 1
+      }
+    }
+  },
+  "checks": {
+    "product001Favorite": true,
+    "dark": true,
+    "product002Saved": true,
+    "product003History": true
+  }
+}

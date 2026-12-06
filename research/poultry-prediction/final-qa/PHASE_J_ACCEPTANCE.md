@@ -89,3 +89,12 @@ Raw reports: `lighthouse-reports.tgz`; summary: `lighthouse-summary.tsv`.
 5. Confirm S1 review attribution and L2 licence disposition.
 
 **Engineering recommendation:** `FINAL_QA_PARTIAL`. Scientific and licensing release remains blocked independently. No production deploy, restart, `main` merge or Product 004 work was performed.
+
+## Closure update — R2/R3 and final status
+
+- **R2 PASS:** isolated `.next-prod` at `571b9a4`, disposable persistent profile, CSP/headers, JS/CSS 200, hydrated search, dataset import, training, prediction, save/reload persistence, fixture isolation.
+- **R3 PASS:** previous build `2aea930` served on the same isolated origin (`3200`) with the same disposable profile. Product 001 favorite/theme, Product 002 formulation/history/preferences and Product 003 dataset (1), observations (32), model (1), prediction history (1) survived unchanged. Candidate restored and re-verified. No downgrade was forced.
+- **Security:** headers/CSP pass. Audit: 2 moderate (`uuid` via exceljs; `glob` via exceljs) and 1 low (`katex`); no high/critical. Production reachability is limited to export/static formula paths; no upgrade performed.
+- **CSV export review:** dataset export is JSON; prediction-history CSV is derived from fixed metadata/JSON input. Batch CSV does not neutralize formula-leading string feature values; this remains a residual security risk.
+- **Performance:** numeric suite retained. Browser worker/IndexedDB/backup benchmark did not complete because the Train control became disabled during repeated runs; no fabricated result.
+- **Status:** `FINAL_QA_PARTIAL`. R2/R3 closed; performance benchmark completion and CSV formula-injection mitigation remain mandatory before engineering PASS.

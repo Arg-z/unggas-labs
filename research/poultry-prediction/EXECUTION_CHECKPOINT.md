@@ -167,3 +167,9 @@ Evidence: `research/poultry-prediction/final-qa/`.
 - Performance partial: import 16.5/37.3 ms median/p95; audit 2.3/4.2 ms; fit 1.9/3.5 ms; 1k predictions 1.3/3.4 ms; 500 batch 3.7/4.9 ms. Worker/IndexedDB/backup timings not measured.
 - Model comparison ranking remains blocked: no common holdout identifiers/split membership.
 - Remaining: R2 hydration/disposable-profile staging, R3 rollback/user-data rehearsal, missing browser benchmarks, advisory/CSV-formula disposition, S1 attribution/L2 review.
+
+## R2/R3 closure — candidate `571b9a4`
+
+- R2 PASS: isolated production build, disposable profile, hydration, assets, import/train/predict/save/reload, headers, fixture isolation.
+- R3 PASS: previous `2aea930` on same origin; Product 001/002/003 records and DB versions preserved; candidate restored and re-verified.
+- Remaining mandatory: complete browser worker/IndexedDB/backup benchmark; mitigate or formally accept CSV formula-injection risk; final Phase J sign-off. Status: FINAL_QA_PARTIAL.
