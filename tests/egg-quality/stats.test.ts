@@ -258,7 +258,9 @@ describe("statistic definitions", () => {
     for (const id of STATISTIC_IDS) {
       const definition = statisticDefinition(id);
       expect(definition, id).not.toBeNull();
-      expect(definition?.definition.length, id).toBeGreaterThan(20);
+      // A definition has to state the formula and its domain, not just a label
+      // (dev-run 3: `iqr` was a 14-character stub).
+      expect(definition?.definition.length, id).toBeGreaterThan(40);
       expect(definition?.unitRule.length, id).toBeGreaterThan(5);
       expect(definition?.undefinedWhen.length, id).toBeGreaterThan(5);
     }
@@ -271,6 +273,17 @@ describe("statistic definitions", () => {
     expect(range?.definition.toLowerCase()).toContain("smallest");
     expect(range?.undefinedWhen).toContain("n = 0");
     expect(range?.minimumN).toBe(1);
+  });
+
+  it("defines the IQR as q3 - q1 on the type-7 quartiles and says when it is undefined", () => {
+    const iqr = statisticDefinition("iqr");
+    expect(iqr?.definition).toContain("q3 - q1");
+    expect(iqr?.definition).toContain("type-7");
+    expect(iqr?.definition.toLowerCase()).toContain("middle 50 %");
+    expect(iqr?.definition).toContain("n ≥ 1");
+    expect(iqr?.convention).toBe(QUANTILE_CONVENTION);
+    expect(iqr?.minimumN).toBe(1);
+    expect(iqr?.undefinedWhen).toContain("n = 0");
   });
 
   it("pins the quantile convention and the tie handling as named conventions", () => {

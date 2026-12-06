@@ -4,12 +4,15 @@ import { useMemo, useRef, useState } from "react";
 import { Badge, Button, Select } from "@/components/ui";
 import { writeDerivedValues } from "@/lib/egg-quality/db";
 import { computeDerived, type ComputeDerivedResult, type InterpretationResult } from "@/lib/egg-quality/engine";
+import { derivedValuesCsv, measurementsCsv } from "@/lib/egg-quality/export";
 import { allFormulaProvenance, type FormulaProvenance } from "@/lib/egg-quality/provenance";
 import { evaluateSpeciesGate } from "@/lib/egg-quality/species-gate";
 import type { DerivedValue, Observation, SpeciesId } from "@/lib/egg-quality/schema";
 import type { Locale } from "@/lib/i18n";
 import { startSeriesCompute, type SeriesComputation } from "./batch-compute";
-import { sampleIndex, speciesForObservation, type ProjectBundle } from "./data";
+import { currentDatasetVersionNumber, loadDerivedValues, sampleIndex, speciesForObservation, type ProjectBundle } from "./data";
+import { CSV_MIME, countCsvRecords, exportFileStem } from "./export-actions";
+import { ExportActions, type ExportAction } from "./export-controls";
 import {
   derivationLabel,
   fieldLabel,
@@ -312,6 +315,52 @@ export function ResultsView({
       ? 0
       : Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100);
 
+  /**
+   * Downloads of the two stored tables this section is about. Both serializers
+   * live in `export.ts`: every cell is escaped there, numbers stay numbers, and a
+   * missing reading is an empty cell. The derived table is read from the store at
+   * click time, so the file matches what is stored, not what is on screen.
+   */
+  const noObservations = bundle.observations.length === 0;
+  const exportActions: readonly ExportAction[] = [
+    {
+      id: "measurements",
+      label: tr("eqExportMeasurements"),
+      disabledReason: noObservations ? tr("eqExportDisabledNoObservations") : null,
+      run: async () => {
+        const text = measurementsCsv({
+          projectId: bundle.project.id,
+          samples: bundle.samples,
+          observations: bundle.observations,
+        });
+        return {
+          fileName: `${exportFileStem("measurements")}.csv`,
+          text,
+          rowCount: countCsvRecords(text),
+          format: "csv" as const,
+          mime: CSV_MIME,
+        };
+      },
+    },
+    {
+      id: "derived-values",
+      label: tr("eqExportDerived"),
+      disabledReason: noObservations ? tr("eqExportDisabledNoObservations") : null,
+      run: async () => {
+        const stored = await loadDerivedValues(bundle.project.id);
+        if (stored.length === 0) throw new Error(tr("eqExportNoDerivedStored"));
+        const text = derivedValuesCsv({ projectId: bundle.project.id, derivedValues: stored });
+        return {
+          fileName: `${exportFileStem("derived-values")}.csv`,
+          text,
+          rowCount: countCsvRecords(text),
+          format: "csv" as const,
+          mime: CSV_MIME,
+        };
+      },
+    },
+  ];
+
   return (
     <SectionCard id="eq-results" title={tr("eqResultsTitle")} lead={tr("eqResultsLead")}>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -594,6 +643,19 @@ export function ResultsView({
           </div>
         </div>
       ) : null}
+
+      <div id="eq-results-exports" className="mt-4 scroll-mt-24 rounded-md border border-line p-3">
+        <h3 className="text-sm font-semibold text-foreground">{tr("eqExportTitle")}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqExportResultsLead")}</p>
+        <div className="mt-2">
+          <ExportActions
+            locale={locale}
+            projectId={bundle.project.id}
+            datasetVersion={currentDatasetVersionNumber(bundle.datasetVersions)}
+            actions={exportActions}
+          />
+        </div>
+      </div>
 
       <div role="status" aria-live="polite" className="mt-3">
         {message ? <Note tone={message.tone === "ok" ? "ok" : "error"}>{message.text}</Note> : null}

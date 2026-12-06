@@ -1,0 +1,209 @@
+{
+ "tolerances": {
+  "relTol": 1e-09,
+  "absTol": 1e-12,
+  "bitwiseExpected": [
+   "EQ-F-020"
+  ]
+ },
+ "formulas": {
+  "EQ-F-001": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 22,
+   "mismatches": []
+  },
+  "EQ-F-002": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 7.105427357601002e-15,
+   "maxRel": 1.2046598008802563e-16,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-003": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 4.263256414560601e-14,
+   "maxRel": 3.9006771883532124e-16,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-004": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-005": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 22,
+   "mismatches": []
+  },
+  "EQ-F-006": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-007": {
+   "checks": 76,
+   "passed": 76,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 12,
+   "mismatches": []
+  },
+  "EQ-F-008": {
+   "checks": 76,
+   "passed": 76,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 8,
+   "mismatches": []
+  },
+  "EQ-F-010": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 1,
+   "mismatches": []
+  },
+  "EQ-F-012": {
+   "checks": 172,
+   "passed": 172,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 1,
+   "mismatches": []
+  },
+  "EQ-F-013": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 18,
+   "mismatches": []
+  },
+  "EQ-F-014": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-015": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-016": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-017": {
+   "checks": 172,
+   "passed": 172,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 34,
+   "mismatches": []
+  },
+  "EQ-F-020": {
+   "checks": 76,
+   "passed": 76,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 16,
+   "numeric": 16,
+   "mismatches": []
+  },
+  "EQ-F-021": {
+   "checks": 124,
+   "passed": 124,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 25,
+   "mismatches": []
+  },
+  "EQ-F-022": {
+   "checks": 220,
+   "passed": 220,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 19,
+   "mismatches": []
+  },
+  "EQ-X-001": {
+   "checks": 26,
+   "passed": 26,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 0,
+   "mismatches": []
+  },
+  "EQ-X-002": {
+   "checks": 64,
+   "passed": 64,
+   "maxAbs": 0.0,
+   "maxRel": 0.0,
+   "bitwise": 0,
+   "numeric": 0,
+   "mismatches": []
+  }
+ },
+ "stats": {
+  "checks": 398,
+  "passed": 398,
+  "maxAbs": 1.1368683772161603e-13,
+  "maxRel": 4.637586068635104e-16,
+  "mismatches": []
+ },
+ "correlations": {
+  "checks": 74,
+  "passed": 74,
+  "maxAbs": 0.0,
+  "maxRel": 0.0,
+  "mismatches": []
+ },
+ "totals": {
+  "checks": 2842,
+  "passed": 2842
+ }
+}

@@ -112,6 +112,40 @@ describe("import planner", () => {
     });
   });
 
+  it("reports one issue per row per finding, never the same defect twice", () => {
+    const oneCell = planImport(planInput({ rows: [row(1, "E-001", { eggWeight: "-5" })] }));
+    expect(oneCell.status).toBe("rejected");
+    if (oneCell.status !== "rejected") return;
+    // One rejected cell is one finding: "no usable measurement" is its
+    // consequence, so it must not be reported as a second defect.
+    expect(oneCell.errors).toHaveLength(1);
+    expect(oneCell.errors[0]).toMatchObject({
+      rowNumber: 1,
+      code: "impossible-value",
+      validationCode: "non-positive-measurement",
+      field: "eggWeight",
+    });
+
+    const twoCells = planImport(
+      planInput({ rows: [row(1, "E-001", { eggWeight: "-5", eggLength: "-57" })] }),
+    );
+    expect(twoCells.status).toBe("rejected");
+    if (twoCells.status !== "rejected") return;
+    // Two rejected cells stay two findings: deduplication is per finding, not
+    // per row, and never hides a distinct defect.
+    expect(twoCells.errors).toHaveLength(2);
+    expect(twoCells.errors.map((issue) => issue.field).sort()).toEqual(["eggLength", "eggWeight"]);
+    expect(twoCells.errors.every((issue) => issue.code === "impossible-value")).toBe(true);
+  });
+
+  it("names an empty row once, as a row without a usable measurement", () => {
+    const outcome = planImport(planInput({ rows: [row(1, "E-001", {})] }));
+    expect(outcome.status).toBe("rejected");
+    if (outcome.status !== "rejected") return;
+    expect(outcome.errors).toHaveLength(1);
+    expect(outcome.errors[0]?.code).toBe("no-measurements");
+  });
+
   it("rejects a width larger than the length through the cross-field rule", () => {
     const outcome = planImport(planInput({ rows: [row(1, "E-001", { eggLength: "40", eggWidth: "50" })] }));
     expect(outcome.status).toBe("rejected");

@@ -52,9 +52,7 @@ describe("clusterId in the stored sample", () => {
 });
 
 describe("storage compatibility of the new field", () => {
-  it("needs no migration: version 1 and the same store layout", async () => {
-    const { describeEggQualitySchema, EGG_QUALITY_DB_VERSION, EGG_QUALITY_STORES } =
-      await import("@/lib/egg-quality/db");
+  it("needs no migration: version 1 and the same store layout", () => {
     const schema = describeEggQualitySchema();
     expect(schema.version).toBe(1);
     expect(EGG_QUALITY_DB_VERSION).toBe(1);

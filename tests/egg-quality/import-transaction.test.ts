@@ -111,7 +111,15 @@ describe("applyImport", () => {
     expect(result.status).toBe("rejected");
     if (result.status !== "rejected") return;
     expect(result.code).toBe("rows-rejected");
+    // Deduplicated contract (dev-run 3): one defect, one finding — the missing
+    // measurement is a consequence of the rejected cell, not a second error.
     expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toMatchObject({
+      rowNumber: 2,
+      code: "impossible-value",
+      validationCode: "non-positive-measurement",
+      field: "eggWeight",
+    });
     // Nothing landed: no observation, no import record, no dataset version.
     expect(handle.rows("observations")).toHaveLength(0);
     expect(handle.rows("imports")).toHaveLength(0);

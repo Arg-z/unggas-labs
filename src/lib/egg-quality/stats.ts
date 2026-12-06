@@ -111,7 +111,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "mean",
     label: "Mean",
-    definition: "x̄ = Σxᵢ / n over the valid observations.",
+    definition:
+      "The arithmetic mean x̄ = Σxᵢ / n over the valid observations, summed in the input order. Defined for n ≥ 1 and reported in the same unit as the input.",
     unitRule: "Same unit as the input; no conversion is applied.",
     minimumN: 1,
     undefinedWhen: "n = 0.",
@@ -120,7 +121,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "median",
     label: "Median",
-    definition: "The type-7 quantile at p = 0.5.",
+    definition:
+      "The type-7 quantile at p = 0.50: the middle value for an odd n, and the linearly interpolated midpoint of the two middle values for an even n. Defined for n ≥ 1.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen: "n = 0.",
@@ -159,7 +161,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "min",
     label: "Minimum",
-    definition: "Smallest valid observation.",
+    definition:
+      "The smallest finite value in the series, reported in the input unit. Defined for n ≥ 1; a blank input is missing and never becomes the minimum.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen: "n = 0.",
@@ -168,7 +171,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "max",
     label: "Maximum",
-    definition: "Largest valid observation.",
+    definition:
+      "The largest finite value in the series, reported in the input unit. Defined for n ≥ 1; a blank input is missing and never becomes the maximum.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen: "n = 0.",
@@ -188,7 +192,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "q1",
     label: "First quartile",
-    definition: "The type-7 quantile at p = 0.25.",
+    definition:
+      "The lower quartile, also the 25th percentile: the type-7 quantile at p = 0.25, linearly interpolated between the two neighbouring order statistics. Defined for n ≥ 1.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen:
@@ -198,7 +203,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "q3",
     label: "Third quartile",
-    definition: "The type-7 quantile at p = 0.75.",
+    definition:
+      "The upper quartile, also the 75th percentile: the type-7 quantile at p = 0.75, linearly interpolated between the two neighbouring order statistics. Defined for n ≥ 1.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen: "n = 0. See q1 on the n = 1 case.",
@@ -207,7 +213,8 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "iqr",
     label: "Interquartile range",
-    definition: "IQR = q3 - q1.",
+    definition:
+      "The interquartile range is the distance between the third and the first quartile: IQR = q3 - q1, both taken from the type-7 convention. It spans the middle 50 % of the observations, carries the input unit, and is defined for n ≥ 1; with n = 1 the quartiles coincide, so the IQR is 0.",
     unitRule: "Same unit as the input.",
     minimumN: 1,
     undefinedWhen: "n = 0.",

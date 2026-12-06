@@ -415,6 +415,13 @@ export interface AnalysisStatistics {
     readonly value: number;
     readonly direction: string;
   }[];
+  /**
+   * One entry per statistic. The app's "when is this not defined" clause is
+   * documentation the UI renders from `STATISTIC_DEFINITIONS` itself, so it is
+   * not duplicated into the portable payload: `definition`, `convention`,
+   * `minimumN`, the typed `status` and the machine-readable `reason` carry the
+   * whole machine contract, and nothing here is an English copy of a rule.
+   */
   readonly values: readonly {
     readonly statistic: StatisticId;
     readonly value: number | null;
@@ -423,7 +430,6 @@ export interface AnalysisStatistics {
     readonly definition: string;
     readonly convention: string | null;
     readonly minimumN: number;
-    readonly undefinedWhen: string;
   }[];
 }
 
@@ -585,7 +591,6 @@ function analysisStatistics(subject: StatisticSubject): AnalysisStatistics {
           definition: definition?.definition ?? "",
           convention: definition?.convention ?? null,
           minimumN: definition?.minimumN ?? 0,
-          undefinedWhen: definition?.undefinedWhen ?? "",
         };
       }
       const statistic: StatisticValue = summary[id];
@@ -597,7 +602,6 @@ function analysisStatistics(subject: StatisticSubject): AnalysisStatistics {
         definition: definition?.definition ?? "",
         convention: definition?.convention ?? null,
         minimumN: definition?.minimumN ?? 0,
-        undefinedWhen: definition?.undefinedWhen ?? "",
       };
     }),
   };

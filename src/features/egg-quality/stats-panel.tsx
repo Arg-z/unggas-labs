@@ -3,13 +3,21 @@
 import { useMemo, useRef, useState } from "react";
 import { Button, Select } from "@/components/ui";
 import { formulaProvenance } from "@/lib/egg-quality/provenance";
-import { summariseByTreatment, summarisePerEgg } from "@/lib/egg-quality/stats";
+import { descriptiveStatisticsCsv, treatmentSummariesCsv } from "@/lib/egg-quality/export";
+import {
+  summariseByTreatment,
+  summarisePerEgg,
+  type NumericSummary,
+  type TreatmentSummaryResult,
+} from "@/lib/egg-quality/stats";
 import { canonicalValues } from "@/lib/egg-quality/validation";
 import { MEASUREMENT_FIELDS, MEASUREMENT_FIELD_KEYS, type MeasurementFieldKey } from "@/lib/egg-quality/schema";
 import type { Locale } from "@/lib/i18n";
 import { startSeriesCompute, type SeriesComputeHandle } from "./batch-compute";
 import { ChartsSection } from "./charts-section";
-import { sampleIndex, type ProjectBundle } from "./data";
+import { currentDatasetVersionNumber, sampleIndex, type ProjectBundle } from "./data";
+import { CSV_MIME, countCsvRecords, exportFileStem } from "./export-actions";
+import { ExportActions, type ExportAction } from "./export-controls";
 import { experimentalUnitLabel, fieldLabel, formatNumber, formatUnit, translate } from "./format";
 import { DERIVED_PREFIX, MEASURED_PREFIX, type ParameterOption } from "./parameters";
 import {
@@ -104,6 +112,9 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
   const [basis, setBasis] = useState<"sample" | "population">("sample");
   const [perEgg, setPerEgg] = useState<PanelPerEggSummary | null>(null);
   const [treatment, setTreatment] = useState<PanelTreatmentSummary | null>(null);
+  /** The same results before the panel adapter, kept for the CSV serializer. */
+  const [perEggSummary, setPerEggSummary] = useState<NumericSummary | null>(null);
+  const [treatmentSummary, setTreatmentSummary] = useState<TreatmentSummaryResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState<{ readonly tone: "ok" | "error"; readonly text: string } | null>(null);
@@ -277,30 +288,73 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
       protocolKey: "mixed-protocol",
     };
 
-    setPerEgg(
-      toPanelPerEgg(
-        summarisePerEgg({
-          projectId: bundle.project.id,
-          parameter,
-          observations: rows,
-          treatments: bundle.treatments,
-          varianceBasis: basis,
-        }),
-      ),
-    );
-    setTreatment(
-      toPanelTreatment(
-        summariseByTreatment({
-          projectId: bundle.project.id,
-          parameter,
-          treatments: bundle.treatments,
-          observations: rows,
-          policy,
-          varianceBasis: basis,
-        }),
-      ),
-    );
+    const perEggResult = summarisePerEgg({
+      projectId: bundle.project.id,
+      parameter,
+      observations: rows,
+      treatments: bundle.treatments,
+      varianceBasis: basis,
+    });
+    const treatmentResult = summariseByTreatment({
+      projectId: bundle.project.id,
+      parameter,
+      treatments: bundle.treatments,
+      observations: rows,
+      policy,
+      varianceBasis: basis,
+    });
+    setPerEgg(toPanelPerEgg(perEggResult));
+    setTreatment(toPanelTreatment(treatmentResult));
+    setPerEggSummary(perEggResult.summary);
+    setTreatmentSummary(treatmentResult);
   }
+
+  /**
+   * Downloads of the two summaries on screen.
+   *
+   * The CSV serializer takes the unconverted result, so the file carries the
+   * typed statistics with their definitions and the reason a value is undefined,
+   * not the panel's rendered cells. A button is disabled until the summary it
+   * would export has been computed, and the reason says so.
+   */
+  const projectDatasetVersion = currentDatasetVersionNumber(bundle.datasetVersions);
+  const exportActions: readonly ExportAction[] = [
+    {
+      id: "statistics",
+      label: tr("eqExportStatistics"),
+      disabledReason: perEggSummary ? null : tr("eqExportDisabledNoStatistics"),
+      run: async () => {
+        if (!perEggSummary) throw new Error(tr("eqExportDisabledNoStatistics"));
+        const text = descriptiveStatisticsCsv({
+          projectId: bundle.project.id,
+          subjects: [{ id: "project-series", label: tr("eqExportProjectSeries"), summary: perEggSummary }],
+        });
+        return {
+          fileName: `${exportFileStem("statistics")}.csv`,
+          text,
+          rowCount: countCsvRecords(text),
+          format: "csv" as const,
+          mime: CSV_MIME,
+        };
+      },
+    },
+    {
+      id: "treatment-summaries",
+      label: tr("eqExportTreatments"),
+      disabledReason: treatmentSummary ? null : tr("eqExportDisabledNoTreatments"),
+      run: async () => {
+        if (!treatmentSummary) throw new Error(tr("eqExportDisabledNoTreatments"));
+        const text = treatmentSummariesCsv({ projectId: bundle.project.id, result: treatmentSummary });
+        return {
+          fileName: `${exportFileStem("treatment-summaries")}.csv`,
+          text,
+          rowCount: countCsvRecords(text),
+          format: "csv" as const,
+          mime: CSV_MIME,
+        };
+      },
+    },
+  ];
 
   return (
     <SectionCard id="eq-stats" title={tr("eqStatsTitle")} lead={tr("eqStatsLead")}>
@@ -469,6 +523,19 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
           </div>
         </div>
       ) : null}
+
+      <div id="eq-stats-exports" className="mt-6 scroll-mt-24 rounded-md border border-line p-3">
+        <h3 className="text-sm font-semibold text-foreground">{tr("eqExportTitle")}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqExportStatsLead")}</p>
+        <div className="mt-2">
+          <ExportActions
+            locale={locale}
+            projectId={bundle.project.id}
+            datasetVersion={projectDatasetVersion}
+            actions={exportActions}
+          />
+        </div>
+      </div>
 
       {series ? (
         <ChartsSection

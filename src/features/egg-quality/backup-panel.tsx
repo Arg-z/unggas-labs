@@ -98,6 +98,7 @@ export function BackupPanel({ locale, onChanged }: { locale: Locale; onChanged?:
       <Card className="p-4 sm:p-5">
         <h2 className="text-lg font-semibold tracking-tight text-foreground">{tr("eqCreateBackup")}</h2>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{tr("eqBackupLead")}</p>
+        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-muted">{tr("eqExportAnalysisElsewhere")}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => void create()} disabled={busy}>
             {tr("eqCreateBackup")}

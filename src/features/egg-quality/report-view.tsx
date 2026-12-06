@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { computeDerived } from "@/lib/egg-quality/engine";
+import { analysisJsonText, type StatisticSubject } from "@/lib/egg-quality/export";
 import { EGG_QUALITY_DB_NAME, EGG_QUALITY_DB_VERSION, EGG_QUALITY_SCHEMA_VERSION } from "@/lib/egg-quality/schema";
 import {
   MEASUREMENT_FIELDS,
@@ -13,10 +14,23 @@ import {
   type SpeciesId,
 } from "@/lib/egg-quality/schema";
 import { REGISTRY_VERSION } from "@/lib/egg-quality/registry";
-import { QUANTILE_CONVENTION, OUTLIER_RULE_ID, summarisePerEgg } from "@/lib/egg-quality/stats";
+import {
+  QUANTILE_CONVENTION,
+  OUTLIER_RULE_ID,
+  summarisePerEgg,
+  type NumericSummary,
+} from "@/lib/egg-quality/stats";
 import { formulaProvenance, type FormulaProvenance } from "@/lib/egg-quality/provenance";
 import type { Locale } from "@/lib/i18n";
-import { loadProjectBundle, sampleIndex, type ProjectBundle } from "./data";
+import {
+  currentDatasetVersionNumber,
+  loadDerivedValues,
+  loadProjectBundle,
+  sampleIndex,
+  type ProjectBundle,
+} from "./data";
+import { JSON_MIME, exportFileStem } from "./export-actions";
+import { ExportActions, ExportHistory, type ExportAction } from "./export-controls";
 import {
   densityMethodLabel,
   derivationLabel,
@@ -79,6 +93,8 @@ interface ReportData {
   readonly speciesWarnings: readonly string[];
   readonly statistics: readonly {
     readonly label: string;
+    /** The unconverted summary, so the analysis export carries the typed statistics. */
+    readonly raw: NumericSummary;
     readonly summary: PanelSummary;
     readonly excluded: readonly PanelExclusion[];
   }[];
@@ -178,6 +194,7 @@ function buildReport(bundle: ProjectBundle): ReportData {
       });
       return {
         label: `${formulaId} · ${bucket.label}`,
+        raw: result.summary,
         summary: toPanelSummary(result.summary),
         excluded: result.excluded.map((exclusion) => ({
           observationId: exclusion.observationId,
@@ -291,6 +308,8 @@ export function ReportView({
   >({ status: "loading" });
   const [generatedAt, setGeneratedAt] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
+  /** Bumped after a recorded export so the history below reloads from the store. */
+  const [exportToken, setExportToken] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -342,6 +361,48 @@ export function ReportView({
   } = state.report;
   const observations = bundle.observations.slice(0, MAX_OBSERVATIONS);
 
+  /**
+   * The analysis document of this report.
+   *
+   * It is built at click time from the store, so the derived values are the ones
+   * actually stored rather than the ones recomputed for display. Statistics travel
+   * with their definitions and n; treatment-level summaries are exported from the
+   * statistics section, where the grouping policy is chosen, and the note under the
+   * button says so.
+   */
+  const statisticSubjects: readonly StatisticSubject[] = statistics.map((entry) => ({
+    id: entry.raw.parameter.parameterKey,
+    label: entry.label,
+    summary: entry.raw,
+  }));
+  const analysisActions: readonly ExportAction[] = [
+    {
+      id: "analysis",
+      label: tr("eqExportAnalysis"),
+      disabledReason: observations.length === 0 ? tr("eqExportDisabledNoObservations") : null,
+      run: async () => {
+        const derivedValues = await loadDerivedValues(bundle.project.id);
+        const text = analysisJsonText({
+          project: bundle.project,
+          samples: bundle.samples,
+          observations: bundle.observations,
+          derivedValues,
+          datasetVersions: bundle.datasetVersions,
+          statistics: statisticSubjects,
+          exportedAt: nowIso(),
+          appVersion,
+        });
+        return {
+          fileName: `${exportFileStem("analysis")}.json`,
+          text,
+          rowCount: observations.length,
+          format: "json" as const,
+          mime: JSON_MIME,
+        };
+      },
+    },
+  ];
+
   if (observations.length === 0) {
     return <EmptyState>{tr("eqReportEmpty")}</EmptyState>;
   }
@@ -352,6 +413,36 @@ export function ReportView({
         <Button variant="outline" onClick={() => window.print()}>
           {tr("eqPrint")}
         </Button>
+      </div>
+
+      {/**
+       * Exports and their history. The analysis document is one project's
+       * scientific record and is not the whole-database backup on the backup
+       * page: the two files are labelled apart in both places.
+       *
+       * The block is `print:hidden` because it is machine state, not part of the
+       * report; the report itself stays text and tables.
+       */}
+      <div id="eq-exports" className="mt-4 scroll-mt-24 rounded-md border border-line p-4 print:hidden">
+        <h2 className="text-base font-semibold text-foreground">{tr("eqExportTitle")}</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">{tr("eqExportAnalysisLead")}</p>
+        <div className="mt-3">
+          <ExportActions
+            locale={locale}
+            projectId={projectId}
+            datasetVersion={currentDatasetVersionNumber(bundle.datasetVersions)}
+            actions={analysisActions}
+            onRecorded={() => setExportToken((current) => current + 1)}
+          />
+        </div>
+        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted">{tr("eqExportAnalysisNote")}</p>
+
+        <div className="mt-4 border-t border-line pt-3">
+          <h3 className="text-sm font-semibold text-foreground">{tr("eqExportHistory")}</h3>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">{tr("eqExportHistoryLead")}</p>
+          <ExportHistory locale={locale} projectId={projectId} reloadToken={exportToken} />
+        </div>
+        <p className="mt-2 text-xs text-muted">{tr("eqExportNotPrinted")}</p>
       </div>
 
       <div className="mt-4 space-y-4">

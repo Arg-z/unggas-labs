@@ -11,7 +11,7 @@ import {
   treatmentSummariesCsv,
   type AnalysisJsonInput,
 } from "@/lib/egg-quality/export";
-import type { MeasurementFieldKey } from "@/lib/egg-quality/schema";
+import { MEASUREMENT_FIELDS, type MeasurementFieldKey } from "@/lib/egg-quality/schema";
 import { summariseByTreatment, summariseNumeric } from "@/lib/egg-quality/stats";
 import type { SampleIdentity } from "@/lib/egg-quality/observation-contract";
 import {
@@ -315,10 +315,36 @@ describe("portable analysis JSON", () => {
 
   it("represents a missing value as null, never as zero and never as undefined", () => {
     const text = analysisJsonText(input());
-    expect(text).not.toContain("undefined");
+    // `JSON.stringify` silently drops a key whose value is `undefined`, so the
+    // structural check is presence: every numeric slot exists and is a number or
+    // an explicit null. (`status: "undefined"` is the documented A13 vocabulary,
+    // never a stand-in for a value.)
+    expect(text).not.toMatch(/"value":\s*"undefined"/);
+    expect(text).not.toMatch(/"value":\s*undefined/);
+    expect(text).not.toMatch(/"(readings|unit)":\s*"undefined"/);
     const json = JSON.parse(text) as ReturnType<typeof buildAnalysisJson>;
-    expect(json.observations[1]?.derived[0]?.value).toBeNull();
-    expect(json.observations[1]?.derived[0]?.missingInputs).toEqual(["albumenHeight"]);
+    const missing = json.observations[1]?.derived[0];
+    expect(missing?.value).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(missing, "value")).toBe(true);
+    expect(missing?.status).toBe("missing-input");
+    expect(missing?.missingInputs).toEqual(["albumenHeight"]);
+    for (const subject of json.statistics) {
+      for (const value of subject.values) {
+        expect(Object.prototype.hasOwnProperty.call(value, "value"), value.statistic).toBe(true);
+        expect(["defined", "undefined"]).toContain(value.status);
+        if (value.status === "defined") expect(Number.isFinite(value.value)).toBe(true);
+        else expect(value.value).toBeNull();
+      }
+    }
+    for (const observationRow of json.observations) {
+      for (const measurement of observationRow.measurements) {
+        expect(typeof measurement.unit).toBe("string");
+        for (const reading of measurement.readings) {
+          expect(Number.isFinite(reading.value)).toBe(true);
+          expect(Object.prototype.hasOwnProperty.call(reading, "location")).toBe(true);
+        }
+      }
+    }
     const cv = json.statistics[0]?.values.find((value) => value.statistic === "cvPercent");
     expect(cv?.value).not.toBeNull();
   });
@@ -352,7 +378,19 @@ describe("portable analysis JSON", () => {
     const json = buildAnalysisJson(input());
     const parsed = JSON.parse(JSON.stringify(json)) as typeof json;
     expect(parsed).toEqual(json);
-    expect(parsed.observations[0]?.measurements[0]?.unit).toBe("g");
+    // Measurements are emitted in field order, so look a field up by name instead
+    // of by position: each field keeps its own canonical unit and its numbers.
+    const eggWeight = parsed.observations[0]?.measurements.find((row) => row.field === "eggWeight");
+    const eggLength = parsed.observations[0]?.measurements.find((row) => row.field === "eggLength");
+    expect(eggWeight?.unit).toBe(MEASUREMENT_FIELDS.eggWeight.canonicalUnit);
+    expect(eggWeight?.unit).toBe("g");
+    expect(eggWeight?.readings[0]?.value).toBe(60);
+    expect(eggLength?.unit).toBe(MEASUREMENT_FIELDS.eggLength.canonicalUnit);
+    expect(eggLength?.unit).toBe("mm");
+    expect(eggLength?.readings[0]?.value).toBe(57);
+    for (const row of parsed.observations[0]?.measurements ?? []) {
+      expect(row.unit, row.field).toBe(MEASUREMENT_FIELDS[row.field].canonicalUnit);
+    }
     expect(parsed.samples[0]?.protocol.albumenHeightPoints).toBe(3);
     expect(parsed.samples[0]?.species).toBe("chicken");
   });

@@ -12,8 +12,13 @@ import {
 import {
   correlate,
   summariseNumeric,
+  type CorrelationMethod,
+  type CorrelationResult,
   type CorrelationRow,
   type NumericSummary,
+  type StatisticUndefinedReason,
+  type StatisticValue,
+  type VarianceBasis,
 } from "../../src/lib/egg-quality/stats";
 
 /**
@@ -84,6 +89,26 @@ const LADDERS: Readonly<Record<MeasurementFieldKey, readonly number[]>> = {
 
 const SPECIES_PROBES: readonly SpeciesId[] = ["chicken", "quail", "goose"];
 
+/**
+ * Albumen-height protocol the grid is written under.
+ *
+ * The engine resolves the protocol before anything else: a 3-point protocol
+ * needs exactly three located readings, and a record with one reading under a
+ * 3-point protocol is a `protocol-reading-count` domain error. The grid
+ * therefore records the protocol on every case and keeps the readings coherent
+ * with it: one reading for the default single-point records, three readings
+ * (mean = the base height) for the explicit three-point probe.
+ */
+const DEFAULT_ALBUMEN_HEIGHT_POINTS = 1 as const;
+
+/** Three located readings under the 3-point protocol; the mean is 8.0 mm. */
+const THREE_POINT_HEIGHT_READINGS: readonly number[] = [7.8, 8, 8.2];
+
+/** K2 coverage ladders for the two height-driven formulas (item 7). */
+const HAUGH_WEIGHT_GRID: readonly number[] = [30, 40, 50, 60, 70, 80];
+const ALBUMEN_HEIGHT_GRID: readonly number[] = [2, 4, 6, 8, 10, 12];
+const ALBUMEN_WIDTH_GRID: readonly number[] = [30, 40, 50, 60, 70, 80];
+
 function measurementEntry(field: MeasurementFieldKey, value: number): MeasurementEntry {
   const multiReading = MEASUREMENT_FIELDS[field].multiReading;
   return {
@@ -96,6 +121,18 @@ function measurementEntry(field: MeasurementFieldKey, value: number): Measuremen
           { location: "sharp", value: Number((value + 0.01).toFixed(4)) },
         ]
       : [{ location: null, value }],
+    quality: "ok",
+    issues: [],
+  };
+}
+
+/** One albumen-height field holding exactly the readings the protocol declares. */
+function albumenHeightEntry(readings: readonly number[]): MeasurementEntry {
+  const unit = MEASUREMENT_FIELDS.albumenHeight.canonicalUnit;
+  return {
+    unit,
+    sourceUnit: unit,
+    readings: readings.map((value) => ({ location: null, value })),
     quality: "ok",
     issues: [],
   };
@@ -123,8 +160,11 @@ export interface FormulaRecord {
     readonly species: SpeciesId;
     readonly electOutsideScope: boolean;
     readonly measurements: Readonly<Record<string, number>>;
+    /** Located albumen-height readings when the case used more than one. */
+    readonly albumenHeightReadings?: readonly number[];
     readonly thicknessReadings?: readonly { readonly location: string; readonly value: number }[];
-    readonly albumenHeightPoints?: 1 | 3;
+    /** Recorded albumen-height protocol; always present so a reader never guesses it. */
+    readonly albumenHeightPoints: 1 | 3;
   };
   readonly output: {
     readonly status: string;
@@ -144,9 +184,17 @@ function evaluateCase(
   caseId: string,
   values: Readonly<Partial<Record<MeasurementFieldKey, number>>>,
   species: SpeciesId,
-  options: { readonly electOutsideScope?: boolean; readonly albumenHeightPoints?: 1 | 3 } = {},
+  options: {
+    readonly electOutsideScope?: boolean;
+    readonly albumenHeightPoints?: 1 | 3;
+    readonly albumenHeightReadings?: readonly number[];
+  } = {},
 ): FormulaRecord {
+  const albumenHeightPoints = options.albumenHeightPoints ?? DEFAULT_ALBUMEN_HEIGHT_POINTS;
   const measurements = measurementsFrom(values);
+  if (options.albumenHeightReadings && options.albumenHeightReadings.length > 0) {
+    measurements.albumenHeight = albumenHeightEntry(options.albumenHeightReadings);
+  }
   const computed = computeDerived({
     projectId: "grid",
     observationId: caseId,
@@ -154,7 +202,7 @@ function evaluateCase(
     species,
     measurements,
     computedAt: GENERATED_AT_PLACEHOLDER,
-    albumenHeightPoints: options.albumenHeightPoints ?? 3,
+    albumenHeightPoints,
     electOutsideScope: options.electOutsideScope ?? false,
     includeInterpretations: true,
   });
@@ -166,6 +214,16 @@ function evaluateCase(
     const value = values[field];
     if (value !== undefined) measuredInputs[field] = value;
   }
+
+  // The protocol travels with every record: a reader must never have to assume
+  // how many albumen-height readings the case carried.
+  const protocol = {
+    electOutsideScope: options.electOutsideScope ?? false,
+    albumenHeightPoints,
+    ...(options.albumenHeightReadings && options.albumenHeightReadings.length > 0
+      ? { albumenHeightReadings: options.albumenHeightReadings }
+      : {}),
+  };
 
   const interpretation = computed.interpretations.find((row) => row.formulaId === formulaId);
   if (!evaluation && interpretation) {
@@ -179,11 +237,7 @@ function evaluateCase(
       kind: "formula",
       caseId,
       formulaId,
-      inputs: {
-        species,
-        electOutsideScope: options.electOutsideScope ?? false,
-        measurements: measuredInputs,
-      },
+      inputs: { species, ...protocol, measurements: measuredInputs },
       output: {
         status: interpretation.status,
         value: null,
@@ -206,14 +260,7 @@ function evaluateCase(
       kind: "formula",
       caseId,
       formulaId,
-      inputs: {
-        species,
-        electOutsideScope: options.electOutsideScope ?? false,
-        measurements: measuredInputs,
-        ...(options.albumenHeightPoints === undefined
-          ? {}
-          : { albumenHeightPoints: options.albumenHeightPoints }),
-      },
+      inputs: { species, ...protocol, measurements: measuredInputs },
       output: {
         status: skipped ? "skipped" : "absent",
         value: null,
@@ -234,11 +281,8 @@ function evaluateCase(
     formulaId,
     inputs: {
       species,
-      electOutsideScope: options.electOutsideScope ?? false,
+      ...protocol,
       measurements: measuredInputs,
-      ...(options.albumenHeightPoints === undefined
-        ? {}
-        : { albumenHeightPoints: options.albumenHeightPoints }),
       ...(formulaId === "EQ-F-020" && values.shellThickness !== undefined
         ? {
             thicknessReadings: [
@@ -315,6 +359,7 @@ function formulaRecords(): FormulaRecord[] {
         "chicken",
         {
           albumenHeightPoints: 3,
+          albumenHeightReadings: THREE_POINT_HEIGHT_READINGS,
         },
       ),
     );
@@ -329,6 +374,50 @@ function formulaRecords(): FormulaRecord[] {
         },
       ),
     );
+  }
+  return records;
+}
+
+/**
+ * Dense grid for the Haugh unit (EQ-F-010): egg weight × albumen height.
+ *
+ * K2 verification found only one numeric EQ-F-010 point in the previous dump,
+ * because the default protocol contradicted the single-reading records. The
+ * grid below is the formula's own input plane at the single-point protocol.
+ */
+function haughGridRecords(): FormulaRecord[] {
+  const records: FormulaRecord[] = [];
+  for (const weight of HAUGH_WEIGHT_GRID) {
+    for (const height of ALBUMEN_HEIGHT_GRID) {
+      records.push(
+        evaluateCase(
+          "EQ-F-010",
+          `EQ-F-010:grid:W${weight}:H${height}`,
+          { eggWeight: weight, albumenHeight: height },
+          "chicken",
+          { albumenHeightPoints: 1 },
+        ),
+      );
+    }
+  }
+  return records;
+}
+
+/** Dense grid for the albumen index (EQ-F-012): albumen width × height. */
+function albumenIndexGridRecords(): FormulaRecord[] {
+  const records: FormulaRecord[] = [];
+  for (const width of ALBUMEN_WIDTH_GRID) {
+    for (const height of ALBUMEN_HEIGHT_GRID) {
+      records.push(
+        evaluateCase(
+          "EQ-F-012",
+          `EQ-F-012:grid:W${width}:H${height}`,
+          { albumenHeight: height, albumenLength: 80, albumenWidth: width },
+          "chicken",
+          { albumenHeightPoints: 1 },
+        ),
+      );
+    }
   }
   return records;
 }
@@ -364,18 +453,18 @@ export interface StatsRecord {
     readonly n: number;
     readonly missing: number;
     readonly invalid: number;
-    readonly mean: unknown;
-    readonly median: unknown;
-    readonly variance: unknown;
-    readonly standardDeviation: unknown;
-    readonly standardError: unknown;
-    readonly min: unknown;
-    readonly max: unknown;
-    readonly range: unknown;
-    readonly q1: unknown;
-    readonly q3: unknown;
-    readonly iqr: unknown;
-    readonly cvPercent: unknown;
+    readonly mean: StatisticDumpValue;
+    readonly median: StatisticDumpValue;
+    readonly variance: StatisticDumpValue;
+    readonly standardDeviation: StatisticDumpValue;
+    readonly standardError: StatisticDumpValue;
+    readonly min: StatisticDumpValue;
+    readonly max: StatisticDumpValue;
+    readonly range: StatisticDumpValue;
+    readonly q1: StatisticDumpValue;
+    readonly q3: StatisticDumpValue;
+    readonly iqr: StatisticDumpValue;
+    readonly cvPercent: StatisticDumpValue;
     readonly outliers: readonly {
       readonly index: number;
       readonly value: number;
@@ -385,23 +474,115 @@ export interface StatsRecord {
   };
 }
 
+/**
+ * Wire form of a statistic (A13), reduced to what a verifier can compare.
+ *
+ * The English `message` is dropped on purpose: it is UI prose, it is the only
+ * place in the payload where a *sentence* could smuggle a non-value, and the
+ * harness only needs the machine-readable `reason`. The `status` token keeps the
+ * locked A13 vocabulary (`defined` / `undefined`) verbatim — it is a status, not
+ * a leaked value — and a defined statistic is the only one that carries a number.
+ */
+export interface StatisticDumpValue {
+  readonly status: "defined" | "undefined";
+  readonly value: number | null;
+  readonly basis: VarianceBasis | null;
+  readonly reason: StatisticUndefinedReason | null;
+}
+
+function statisticDump(statistic: StatisticValue): StatisticDumpValue {
+  return statistic.status === "defined"
+    ? { status: "defined", value: statistic.value, basis: statistic.basis, reason: null }
+    : { status: "undefined", value: null, basis: null, reason: statistic.reason };
+}
+
+/**
+ * Wire form of a correlation: the coefficient, the pair counts it was built
+ * from, and a machine-readable refusal/undefined reason. No prose.
+ */
+export interface CorrelationDumpOutput {
+  readonly status: CorrelationResult["status"];
+  readonly method: CorrelationMethod;
+  readonly coefficient: number | null;
+  /** Null for a refusal: the group was rejected before any pair was counted. */
+  readonly pairsUsed: number | null;
+  readonly xMissing: number | null;
+  readonly yMissing: number | null;
+  readonly xInvalid: number | null;
+  readonly yInvalid: number | null;
+  readonly compatibilityKey: string | null;
+  readonly reason: StatisticUndefinedReason | null;
+  readonly refusalCode: string | null;
+  /** Distinct compatibility keys or duplicated row ids that caused a refusal. */
+  readonly keysSeen: readonly string[];
+}
+
+function correlationDump(result: CorrelationResult): CorrelationDumpOutput {
+  if (result.status === "defined") {
+    return {
+      status: "defined",
+      method: result.method,
+      coefficient: result.coefficient,
+      pairsUsed: result.pairsUsed,
+      xMissing: result.xMissing,
+      yMissing: result.yMissing,
+      xInvalid: result.xInvalid,
+      yInvalid: result.yInvalid,
+      compatibilityKey: result.compatibilityKey,
+      reason: null,
+      refusalCode: null,
+      keysSeen: [],
+    };
+  }
+  if (result.status === "undefined") {
+    return {
+      status: "undefined",
+      method: result.method,
+      coefficient: null,
+      pairsUsed: result.pairsUsed,
+      xMissing: result.xMissing,
+      yMissing: result.yMissing,
+      xInvalid: result.xInvalid,
+      yInvalid: result.yInvalid,
+      compatibilityKey: null,
+      reason: result.reason,
+      refusalCode: null,
+      keysSeen: [],
+    };
+  }
+  return {
+    status: "refused",
+    method: result.method,
+    coefficient: null,
+    pairsUsed: null,
+    xMissing: null,
+    yMissing: null,
+    xInvalid: null,
+    yInvalid: null,
+    compatibilityKey: null,
+    reason: null,
+    refusalCode: result.code,
+    keysSeen: result.keysSeen,
+  };
+}
+
 function statsOutput(summary: NumericSummary): StatsRecord["output"] {
   return {
     n: summary.n,
     missing: summary.missing,
     invalid: summary.invalid,
-    mean: summary.mean,
-    median: summary.median,
-    variance: summary.variance,
-    standardDeviation: summary.standardDeviation,
-    standardError: summary.standardError,
-    min: summary.min,
-    max: summary.max,
-    range: summary.range,
-    q1: summary.q1,
-    q3: summary.q3,
-    iqr: summary.iqr,
-    cvPercent: summary.cvPercent,
+    mean: statisticDump(summary.mean),
+    median: statisticDump(summary.median),
+    variance: statisticDump(summary.variance),
+    standardDeviation: statisticDump(summary.standardDeviation),
+    standardError: statisticDump(summary.standardError),
+    min: statisticDump(summary.min),
+    max: statisticDump(summary.max),
+    range: statisticDump(summary.range),
+    q1: statisticDump(summary.q1),
+    q3: statisticDump(summary.q3),
+    iqr: statisticDump(summary.iqr),
+    cvPercent: statisticDump(summary.cvPercent),
     outliers: summary.outliers.map((flag) => ({
       index: flag.index,
       value: flag.value,
@@ -436,7 +617,7 @@ export interface CorrelationRecord {
     readonly y: readonly (number | null)[];
     readonly method: "pearson" | "spearman";
   };
-  readonly output: unknown;
+  readonly output: CorrelationDumpOutput;
 }
 
 export interface EngineDump {
@@ -505,7 +686,11 @@ function statisticRecords(): {
         xParameter: { parameterKey: "grid:x", label: "x", unit: "g", protocolKey: "grid" },
         yParameter: { parameterKey: "grid:y", label: "y", unit: "HU", protocolKey: "grid" },
       });
-      correlations.push({ caseId: `${name}:${method}`, inputs: { x: xs, y: ys, method }, output: result });
+      correlations.push({
+        caseId: `${name}:${method}`,
+        inputs: { x: xs, y: ys, method },
+        output: correlationDump(result),
+      });
     }
   }
 
@@ -515,7 +700,7 @@ function statisticRecords(): {
 /** The whole dump; pure and deterministic so the smoke test can call it. */
 export function buildEngineDump(): EngineDump {
   const { stats, correlations } = statisticRecords();
-  const records = formulaRecords();
+  const records = [...formulaRecords(), ...haughGridRecords(), ...albumenIndexGridRecords()];
   return {
     product: "egg-quality",
     generator: "scripts/egg-quality/dump-engine-results.ts",

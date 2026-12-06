@@ -2,14 +2,18 @@ import {
   getProject,
   initEggQualityStorage,
   listDatasetVersions,
+  listExports,
   listFlocks,
+  listProjectDerivedValues,
   listProjectObservations,
   listSamples,
   listTreatments,
 } from "@/lib/egg-quality/db";
 import type {
   DatasetVersion,
+  DerivedValue,
   EggSample,
+  ExportRecord,
   Flock,
   LabProject,
   Observation,
@@ -47,6 +51,24 @@ export async function loadProjectBundle(projectId: string): Promise<ProjectBundl
     listDatasetVersions(projectId),
   ]);
   return { project, flocks, treatments, samples, observations, datasetVersions };
+}
+
+/**
+ * Every derived value stored for the project.
+ *
+ * The bundle does not carry derived values because no panel shows them all at
+ * once; the exports that need them ask for them at click time, so the file
+ * describes the store as it is when the button is pressed.
+ */
+export async function loadDerivedValues(projectId: string): Promise<readonly DerivedValue[]> {
+  await initEggQualityStorage();
+  return listProjectDerivedValues(projectId);
+}
+
+/** Recorded exports for the project, newest first. Read-only. */
+export async function loadProjectExports(projectId: string): Promise<readonly ExportRecord[]> {
+  await initEggQualityStorage();
+  return listExports(projectId);
 }
 
 /**

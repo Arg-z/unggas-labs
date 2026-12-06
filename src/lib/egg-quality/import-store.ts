@@ -214,6 +214,30 @@ function validateCells(
   return { validations, issues, warnings };
 }
 
+/**
+ * One issue per row per distinct finding. A single bad cell can trip a
+ * field-level rule and, as a consequence, leave the row without a usable
+ * measurement; reporting both would count one defect twice, so consequences are
+ * suppressed and identical findings are collapsed.
+ */
+function dedupeIssues(issues: readonly ImportRowIssue[]): ImportRowIssue[] {
+  const seen = new Set<string>();
+  const unique: ImportRowIssue[] = [];
+  for (const issue of issues) {
+    const key = [
+      issue.rowNumber,
+      issue.code,
+      issue.validationCode ?? "",
+      issue.field ?? "",
+      issue.message,
+    ].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(issue);
+  }
+  return unique;
+}
+
 function planRow(
   row: ImportRowInput,
   input: ImportPlanInput,
@@ -299,18 +323,25 @@ function planRow(
 
   const built = buildMeasurementRecord(cells.validations);
   if (Object.keys(built.record).length === 0) {
+    // When a rejected cell already explains the row, "no usable measurement" is
+    // its consequence, not a second defect.
+    const explained = issues.length > 0;
     return {
       observation: null,
-      issues: [
-        ...issues,
-        {
-          rowNumber: row.rowNumber,
-          code: "no-measurements",
-          validationCode: null,
-          field: null,
-          message: "The row holds no usable measurement; blank cells are missing, never zero.",
-        },
-      ],
+      issues: dedupeIssues(
+        explained
+          ? issues
+          : [
+              ...issues,
+              {
+                rowNumber: row.rowNumber,
+                code: "no-measurements",
+                validationCode: null,
+                field: null,
+                message: "The row holds no usable measurement; blank cells are missing, never zero.",
+              },
+            ],
+      ),
       warnings,
     };
   }
@@ -324,7 +355,7 @@ function planRow(
       message: error.message,
     });
   }
-  if (issues.length > 0) return { observation: null, issues, warnings };
+  if (issues.length > 0) return { observation: null, issues: dedupeIssues(issues), warnings };
 
   const id = observationIdFor(input.observationIdPrefix, row.rowNumber);
   if (takenIds.has(id)) {
