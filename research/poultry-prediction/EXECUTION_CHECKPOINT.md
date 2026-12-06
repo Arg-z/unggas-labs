@@ -137,3 +137,12 @@
 **Exact next executable actions:** resolve E8; run the complete Playwright inventory on Chromium/Firefox/WebKit at the resulting revision with one worker and zero retries; run Lighthouse/performance/security/staging/rollback; then complete the Phase J register.
 
 Evidence: `research/poultry-prediction/final-qa/`.
+
+## Instabox full inventory — `d61560c`
+
+- Focused Product 003 Chromium/Firefox/WebKit: **12/12 PASS** (`e2e/product003-final-qa.spec.ts`, 24.2s).
+- Full Playwright inventory: **273 passed, 3 failed**, 7.1 min, one worker, zero retries.
+- All failures: `e2e/product002-viewports.spec.ts:22` at 1024x768 on `/`, horizontal overflow **18 px**, identical in Chromium/Firefox/WebKit.
+- Full log on VM: `/data/home/p3-full-3browser.log`; focused log: `/data/home/p3-final-qa-3browser.log`.
+- **Blockers:** fix the 18 px home overflow and rerun the full inventory. Lighthouse, performance, security, staging and rollback remain outstanding.
+- Status remains `FINAL_QA_PARTIAL`; no deploy/restart/main merge.
