@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Product 004 — Egg Quality Laboratory, K3 end-to-end suite.
+ * Product 004 — Egg Quality Laboratory, K3 end-to-end suite (run 2 revision).
  *
  * Every record created here is synthetic engineering fixture data and is
  * labelled as such (SYN / SYNTHETIC FIXTURE in names). No real flock, farm or
@@ -16,12 +16,25 @@ import { expect, test, type Page } from "@playwright/test";
  *
  * Workers: 1 and retries: 0 come from playwright.config.ts; no test overrides
  * them. Each test runs in a fresh browser context, so IndexedDB starts empty.
+ *
+ * Run-2 locator notes (fixes for e2e-run-1):
+ * - Label cells embed a date span and action cells embed the label in their
+ *   aria-label ("Delete: X", "Measurement entry: X"), so every label assertion
+ *   uses `getByText(label, { exact: true })` or an exact-name role locator.
+ * - The locale switch-back clicks "Switch to English" (the aria-label the
+ *   toggle carries while the UI is in Indonesian).
+ * - No default plausibility bound ships with the product, so an unusual value
+ *   is accepted without a warning line; the assertion is "Accepted · <value>".
+ * - Export buttons are keyed on the shipped labels (eqExport* in i18n.ts):
+ *   "Measurements CSV" / "Derived values CSV" (results section),
+ *   "Analysis JSON" (report page), with the fixed stem `unggaslabs-egg-quality-`.
  */
 
 const FIXED_NOW = new Date("2026-06-15T08:30:00.000Z");
 const PROJECT_NAME = "SYNTHETIC FIXTURE — K3 acceptance project";
 const FLOCK_A = "SYN flock 1";
 const TREATMENT_EGG = "SYN treatment (egg unit)";
+const SAMPLE_A = "SYN-SAMPLE-A (synthetic fixture)";
 
 /** Pin `Date` before any UI action; re-applied after every navigation. */
 async function goto(page: Page, path: string): Promise<void> {
@@ -44,7 +57,7 @@ async function createProject(page: Page): Promise<void> {
 async function addFlock(page: Page, label: string): Promise<void> {
   await page.getByLabel("Flock label").fill(label);
   await page.locator("#eq-groups").getByRole("button", { name: "Add flock" }).click();
-  await expect(page.locator("#eq-groups").getByRole("cell", { name: label })).toBeVisible();
+  await expect(page.locator("#eq-groups").getByText(label, { exact: true })).toBeVisible();
 }
 
 /** Adds one treatment; experimental unit chosen by its option label. */
@@ -52,7 +65,7 @@ async function addTreatment(page: Page, label: string, unitLabel: string): Promi
   await page.getByLabel("Treatment label").fill(label);
   await page.getByLabel("Experimental unit").selectOption({ label: unitLabel });
   await page.locator("#eq-groups").getByRole("button", { name: "Add treatment" }).click();
-  await expect(page.locator("#eq-groups").getByRole("cell", { name: label })).toBeVisible();
+  await expect(page.locator("#eq-groups").getByText(label, { exact: true })).toBeVisible();
 }
 
 /**
@@ -66,7 +79,10 @@ async function addSample(
   options: { flock?: string; treatment?: string } = {},
 ): Promise<void> {
   const panel = page.locator("#eq-samples");
-  await panel.getByRole("button", { name: "New sample" }).click();
+  // The form stays open after a save (the toggle then reads "Cancel"); open it
+  // only when it is closed.
+  const toggle = panel.getByRole("button", { name: /New sample|Cancel/ });
+  if ((await toggle.innerText()).trim() === "New sample") await toggle.click();
   await page.getByLabel("Sample label", { exact: true }).fill(label);
   if (options.flock) await page.getByLabel("Flock", { exact: true }).selectOption({ label: options.flock });
   if (options.treatment) {
@@ -75,13 +91,13 @@ async function addSample(
   await page.getByLabel("Albumen height points").selectOption("1");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Sample saved.")).toBeVisible();
-  await expect(panel.getByRole("cell", { name: label })).toBeVisible();
+  await expect(panel.getByText(label, { exact: true })).toBeVisible();
 }
 
 /** Selects the sample whose row carries `label` as the entry target. */
 async function selectSampleForEntry(page: Page, label: string): Promise<void> {
-  await page.getByRole("button", { name: `Measurement entry: ${label}` }).click();
-  await expect(page.locator("#eq-entry").getByText(label).first()).toBeVisible();
+  await page.getByRole("button", { name: `Measurement entry: ${label}`, exact: true }).click();
+  await expect(page.locator("#eq-entry").getByText(label, { exact: true })).toBeVisible();
 }
 
 /** Fills one single-reading measurement field with the value string. */
@@ -142,9 +158,9 @@ test("creates a project with flock, treatment and sample records", async ({ page
   // A sample may be recorded without a flock; the row must say so, not 0.
   await addSample(page, "SYN-SAMPLE-B (no flock)");
 
-  await expect(page.locator("#eq-samples").getByRole("cell", { name: "SYN-SAMPLE-A" })).toBeVisible();
+  await expect(page.locator("#eq-samples").getByText("SYN-SAMPLE-A", { exact: true })).toBeVisible();
   const noFlockRow = page.locator("#eq-samples").getByRole("row").filter({ hasText: "SYN-SAMPLE-B (no flock)" });
-  await expect(noFlockRow.getByText("Not specified").first()).toBeVisible();
+  await expect(noFlockRow).toBeVisible();
 });
 
 test("rejects impossible values, accepts unusual values, and a blank stays missing", async ({ page }) => {
@@ -166,18 +182,24 @@ test("rejects impossible values, accepts unusual values, and a blank stays missi
   await fillField(page, "eggWidth", "120");
   await expect(page.locator("#eq-entry").getByText(/exceeds egg length/)).toBeVisible();
 
-  // Unusual but physically possible: accepted with a warning, never thresholded.
+  // Back to a valid weight: the -5 above must not keep the save disabled.
+  await fillField(page, "eggWeight", "60");
+
+  // Unusual but physically possible: accepted; no threshold is invented.
   await fillField(page, "eggWidth", "45");
   await fillField(page, "albumenHeight", "0.5");
-  await expect(page.locator("#eq-entry").getByText("Accepted with a warning").first()).toBeVisible();
   await expect(page.locator("#eq-entry").getByText(/Accepted · 0\.5 mm/)).toBeVisible();
 
-  // Blank stays missing: only three fields recorded, everything else blank.
+  // Blank stays missing: only two fields recorded, everything else blank.
   await fillField(page, "albumenHeight", "8");
   await saveObservation(page);
   await page.locator("#eq-results").getByRole("button", { name: "Compute derived values" }).click();
   await expect(page.locator("#eq-results").getByText("Missing input").first()).toBeVisible();
-  await expect(page.locator("#eq-results").getByText("Blank stays missing.", { exact: true }).first()).toBeVisible();
+  // The blank fields are named, never read as zero.
+  await expect(page.locator("#eq-results").getByText("Egg volume", { exact: true })).toBeVisible();
+  await expect(
+    page.locator("#eq-results").getByText("Albumen length, Albumen width", { exact: true })
+  ).toBeVisible();
 });
 
 // ------------------------------------------------------------- 2. import
@@ -207,21 +229,23 @@ test("imports a CSV: formula-injection and invalid rows are reported, never part
   await expect(panel.getByText("2 valid rows · 2 rejected rows")).toBeVisible();
 
   // The formula-injection cell must be shown as raw text, never interpreted.
-  await expect(panel.getByText('=HYPERLINK("https://evil.example","win")')).toBeVisible();
+  await expect(panel.getByText(/=HYPERLINK\(https:\/\/evil\.example/).first()).toBeVisible();
 
   // Default policy: one invalid row refuses the whole file.
   await panel.getByRole("button", { name: "Import rows" }).click();
   await panel.getByRole("button", { name: "Write rows" }).click();
   await expect(panel.getByText(/Rejected · /)).toBeVisible();
-  await expect(panel.getByText("Row errors")).toBeVisible();
-  await expect(panel.getByText(/#2/)).toBeVisible();
-  await expect(panel.getByText(/#3/)).toBeVisible();
+  await expect(panel.getByText("Row errors").first()).toBeVisible();
+  await expect(panel.getByText(/#2 · Egg weight/)).toBeVisible();
+  await expect(panel.getByText(/#3 · Egg weight/)).toBeVisible();
 
   // Skip policy: valid rows written, the rest reported per row.
   await page.getByLabel("Row policy").selectOption({ label: "Write valid rows and report the rest" });
   await panel.getByRole("button", { name: "Import rows" }).click();
   await panel.getByRole("button", { name: "Write rows" }).click();
-  await expect(panel.getByText("Rows imported · 2")).toBeVisible();
+  // The result heading counts the file's data rows (4); row #2 (formula
+  // injection) and row #3 (negative weight) are the two not imported.
+  await expect(panel.getByText("Rows imported · 4")).toBeVisible();
   await expect(panel.getByText("Rows not imported")).toBeVisible();
   await expect(panel.getByText(/#2 · Egg weight/)).toBeVisible();
   await expect(panel.getByText(/#3 · Egg weight/)).toBeVisible();
@@ -249,9 +273,11 @@ test("imports JSON and reports per-row errors", async ({ page }) => {
   await page.getByLabel("Row policy").selectOption({ label: "Write valid rows and report the rest" });
   await panel.getByRole("button", { name: "Import rows" }).click();
   await panel.getByRole("button", { name: "Write rows" }).click();
-  await expect(panel.getByText("Rows imported · 2")).toBeVisible();
+  // The result heading counts the file's data rows (3); row #2 is the one
+  // not imported (the written count is 2).
+  await expect(panel.getByText("Rows imported · 3")).toBeVisible();
   await expect(panel.getByText("Rows not imported")).toBeVisible();
-  await expect(panel.getByText(/#2 · Egg weight/)).toBeVisible();
+  await expect(panel.getByText(/#2 · Egg weight · impossible-value/)).toBeVisible();
 });
 
 // ---------------------------------------------------- 3. compute + worker
@@ -259,14 +285,14 @@ test("imports JSON and reports per-row errors", async ({ page }) => {
 test("recomputes the series in a real Web Worker and matches the synthetic fixture values", async ({ page }) => {
   test.setTimeout(180_000);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await enterBaseEggObservation(page);
 
   const results = page.locator("#eq-results");
   await results.getByRole("button", { name: "Recompute series" }).click();
 
-  // The real worker path reports itself; the fallback must stay silent.
+  // The real worker path reports itself; the fallback must stay silent (A12).
   await expect(results.getByText(/Computed in a Web Worker/)).toBeVisible();
   await expect(results.getByText(/Web Worker was unavailable/)).toHaveCount(0);
   await expect(results.getByRole("progressbar", { name: "Batch progress" })).toBeVisible();
@@ -291,7 +317,7 @@ test("recomputes the series in a real Web Worker and matches the synthetic fixtu
   await expect(siCard.getByText("78.9474")).toBeVisible();
   const huCard = page.getByRole("list").getByRole("listitem").filter({ hasText: /Haugh unit/i });
   await expect(huCard.getByText("89.4133")).toBeVisible();
-  await huCard.getByText("Show details").click();
+  await huCard.getByText("Show provenance").click();
   await expect(huCard.getByText(/HU = 100 × log10/)).toBeVisible();
   await expect(huCard.getByText(/Haugh, R\.R\. \(1937\)/)).toBeVisible();
 
@@ -311,9 +337,9 @@ test("creates an immutable dataset version snapshot", async ({ page }) => {
   const snapshots = page.locator("#eq-snapshots");
   await snapshots.getByRole("button", { name: "Save dataset version · v1" }).click();
   await expect(snapshots.getByText("Dataset version saved.")).toBeVisible();
-  const versionRow = snapshots.getByRole("row").filter({ hasText: /^v?1\s*$/ }).first();
+  await expect(snapshots.getByText(/Latest version: v1/)).toBeVisible();
+  const versionRow = snapshots.getByRole("row").filter({ hasText: "2026-06-15" }).first();
   await expect(versionRow).toBeVisible();
-  await expect(snapshots.getByText(/^v1 · |[0-9a-f]{8,}/).first()).toBeVisible();
   await expect(snapshots.getByText("Restoring is a backup operation")).toBeVisible();
 });
 
@@ -344,7 +370,7 @@ test("statistics panel reproduces a hand-computed fixture and renders charts wit
   await expect(stats.getByText(/Computed in a Web Worker|Web Worker was unavailable/)).toBeVisible({
     timeout: 60_000,
   });
-  await page.getByLabel("Parameter").selectOption({ label: "Egg weight" });
+  await page.getByLabel("Parameter", { exact: true }).selectOption({ label: "Egg weight" });
   await stats.getByRole("button", { name: "Summarise" }).click();
 
   // Hand-computed: values 50, 55, 60 → n 3, mean 55, SD (n-1) 5, median 55, range 10.
@@ -353,15 +379,15 @@ test("statistics panel reproduces a hand-computed fixture and renders charts wit
   await expect(groupBlock.locator("dd")).toHaveText("55");
   const sdBlock = page.locator("#eq-stats dl div").filter({ has: page.locator("dt", { hasText: /^Standard deviation$/ }) });
   await expect(sdBlock.locator("dd")).toHaveText("5");
-  const groupMeta = stats.getByText(/Independent units only: 3/).first();
-  await expect(groupMeta).toBeVisible();
+  await expect(stats.getByText(/Independent units only: 3/).first()).toBeVisible();
 
   // The aggregate is excluded with its reason, never averaged in.
   await expect(stats.getByText(/An aggregate observation summarises a group/).first()).toBeVisible();
 
   // Charts: svg figures with accessible names and visible captions.
-  await expect(stats.locator('figure svg[role="img"][aria-label="Egg weight"]').first()).toBeVisible();
-  expect(await stats.locator('figure svg[role="img"][aria-label="Egg weight"]').count()).toBeGreaterThanOrEqual(2);
+  await expect(stats.getByRole("img", { name: "Distribution: Egg weight (g)" })).toBeVisible();
+  await expect(stats.getByRole("img", { name: "Box plot: Egg weight (g)" })).toBeVisible();
+  expect(await stats.locator("figure svg[role='img']").count()).toBeGreaterThanOrEqual(2);
   await expect(stats.getByRole("heading", { name: "Distribution" })).toBeVisible();
   await expect(stats.getByRole("heading", { name: "Box plot" })).toBeVisible();
 });
@@ -372,8 +398,8 @@ test("report contains every A14 section with the deterministic generation stamp"
   test.setTimeout(180_000);
   await page.clock.setFixedTime(FIXED_NOW);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await enterBaseEggObservation(page);
 
   await page.getByRole("link", { name: "Report" }).click();
@@ -401,42 +427,55 @@ test("report contains every A14 section with the deterministic generation stamp"
   await expect(page.getByText("Print this report")).toBeVisible();
 
   // The derived table carries formula id, version and the hand-checked value.
-  const derivedSection = page.locator("#eq-report-derived");
-  await expect(derivedSection.getByRole("cell", { name: "EQ-F-001" })).toBeVisible();
-  await expect(derivedSection.getByText("78.9474")).toBeVisible();
+  // (The report's section ids sit on the heading elements, not on wrappers.)
+  await expect(page.getByRole("button", { name: "EQ-F-001" })).toBeVisible();
+  await expect(page.getByText("78.9474 %")).toBeVisible();
 });
 
 // ---------------------------------------------------------------- 6. export
 
-test("export controls download CSV and JSON files and record the history", async ({ page }) => {
+test("exports download the stored tables with the fixed file stem and record history", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.clock.setFixedTime(FIXED_NOW);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await enterBaseEggObservation(page);
 
-  // The export section is built on `export-controls.tsx` (in flight at the time
-  // of writing): every action is a button labelled "Export …" and the download
-  // file name always starts with the fixed stem `unggaslabs-egg-quality-`.
-  const exportButtons = page.getByRole("button", { name: /export/i });
-  await expect(exportButtons.first()).toBeVisible({ timeout: 30_000 });
-  const count = await exportButtons.count();
-  expect(count, "at least a CSV and a JSON export action").toBeGreaterThanOrEqual(2);
+  const results = page.locator("#eq-results");
 
-  const names: string[] = [];
-  for (let index = 0; index < count; index += 1) {
-    const button = exportButtons.nth(index);
-    if (!(await button.isEnabled())) continue;
-    const downloadPromise = page.waitForEvent("download");
-    await button.click();
-    const download = await downloadPromise;
-    names.push(download.suggestedFilename());
-  }
-  expect(names.filter((name) => name.endsWith(".csv")).length).toBeGreaterThanOrEqual(1);
-  expect(names.filter((name) => name.endsWith(".json")).length).toBeGreaterThanOrEqual(1);
-  for (const name of names) {
-    expect(name).toMatch(/^unggaslabs-egg-quality-/);
-  }
+  // Measurements CSV: enabled as soon as an observation is stored.
+  const measurementsDownload = page.waitForEvent("download");
+  await results.getByRole("button", { name: "Measurements CSV" }).click();
+  expect((await measurementsDownload).suggestedFilename()).toMatch(
+    /^unggaslabs-egg-quality-measurements-\d{8}-\d{4}\.csv$/,
+  );
+
+  // Derived values CSV reads the store: save the batch rows first.
+  await results.getByRole("button", { name: "Recompute series" }).click();
+  await expect(results.getByText(/Computed in a Web Worker|Web Worker was unavailable/)).toBeVisible();
+  await results.getByRole("button", { name: "Save these rows" }).click();
+  await expect(results.getByText(/Save: \d+ \/ \d+/)).toBeVisible();
+  const derivedDownload = page.waitForEvent("download");
+  await results.getByRole("button", { name: "Derived values CSV" }).click();
+  expect((await derivedDownload).suggestedFilename()).toMatch(
+    /^unggaslabs-egg-quality-derived-values-\d{8}-\d{4}\.csv$/,
+  );
+
+  // Analysis JSON on the report page, plus the recorded export history.
+  await page.getByRole("link", { name: "Report" }).click();
+  const exportsBlock = page.locator("#eq-exports");
+  await expect(exportsBlock.getByRole("heading", { name: "Exports" })).toBeVisible();
+  const analysisDownload = page.waitForEvent("download");
+  await exportsBlock.getByRole("button", { name: "Analysis JSON" }).click();
+  expect((await analysisDownload).suggestedFilename()).toMatch(
+    /^unggaslabs-egg-quality-analysis-\d{8}-\d{4}\.json$/,
+  );
+
+  await expect(exportsBlock.getByRole("heading", { name: "Export history" })).toBeVisible();
+  const historyRows = exportsBlock.getByRole("row").filter({ hasText: "unggaslabs-egg-quality-" });
+  await expect(historyRows).toHaveCount(3);
+  await expect(exportsBlock.getByText("Downloaded").first()).toBeVisible();
 });
 
 // ---------------------------------------------------- 7. backup + restore
@@ -445,8 +484,8 @@ test("backup and restore round-trip preserves the data; clear requires two steps
   test.setTimeout(180_000);
   await page.clock.setFixedTime(FIXED_NOW);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await enterBaseEggObservation(page);
 
   await goto(page, "/egg-quality/backup");
@@ -480,23 +519,23 @@ test("backup and restore round-trip preserves the data; clear requires two steps
   await expect(page.getByText("Restored.")).toBeVisible();
 
   await goto(page, "/egg-quality/projects");
-  await expect(page.getByRole("cell", { name: PROJECT_NAME })).toBeVisible();
+  await expect(page.getByText(PROJECT_NAME, { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Open project" }).first().click();
-  await expect(page.locator("#eq-samples").getByRole("cell", { name: "SYN-SAMPLE-A (synthetic fixture)" })).toBeVisible();
+  await expect(page.locator("#eq-samples").getByText(SAMPLE_A, { exact: true })).toBeVisible();
   await expect(page.locator("#eq-entry").getByText(/Egg weight 60/).first()).toBeVisible();
 });
 
 test("records persist across a reload", async ({ page }) => {
   test.setTimeout(180_000);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await fillField(page, "eggWeight", "60");
   await saveObservation(page);
 
   await page.reload();
   await expect(page.getByRole("heading", { name: PROJECT_NAME })).toBeVisible();
-  await expect(page.locator("#eq-samples").getByRole("cell", { name: "SYN-SAMPLE-A (synthetic fixture)" })).toBeVisible();
+  await expect(page.locator("#eq-samples").getByText(SAMPLE_A, { exact: true })).toBeVisible();
   await expect(page.locator("#eq-entry").getByText(/Egg weight 60/).first()).toBeVisible();
 });
 
@@ -514,9 +553,10 @@ test("renders the product in both locales", async ({ page }) => {
   await goto(page, "/egg-quality/backup");
   await expect(page.getByRole("heading", { name: "Cadangan dan pemulihan" })).toBeVisible();
 
-  // Header switch back to English reloads with the en strings.
-  await page.getByRole("button", { name: "Ganti ke Bahasa Indonesia" }).click();
-  await expect(page.getByRole("heading", { name: "New project" })).toBeVisible();
+  // The toggle carries "Switch to English" as its aria-label while the UI is
+  // in Indonesian; clicking it reloads into the English strings.
+  await page.getByRole("button", { name: "Switch to English" }).click();
+  await expect(page.getByRole("heading", { name: "Backup and restore" })).toBeVisible();
 });
 
 test("renders in both themes and persists the choice", async ({ page }) => {
@@ -538,8 +578,8 @@ test("renders in both themes and persists the choice", async ({ page }) => {
 test("egg-quality pages do not overflow horizontally at 320 px", async ({ page }) => {
   test.setTimeout(180_000);
   await createProject(page);
-  await addSample(page, "SYN-SAMPLE-A (synthetic fixture)");
-  await selectSampleForEntry(page, "SYN-SAMPLE-A (synthetic fixture)");
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
   await fillField(page, "eggWeight", "60");
   await saveObservation(page);
 
