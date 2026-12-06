@@ -324,6 +324,6 @@ export function predictRuntime(runtime: ModelRuntime, input: Record<string, numb
 }
 
 export function evaluateRows(runtime: ModelRuntime, rows: TrainingRow[]): Metrics {
-  const predictions = rows.map((row) => predictRuntime(runtime, row.raw).value);
+  const predictions = rows.map((row) => predictRuntime(runtime, { ...row.raw, ageDays: row.ageDays }).value);
   return evaluate(rows.map((row) => row.y), predictions);
 }

@@ -47,7 +47,11 @@ export function usePredictionTrainer() {
           resolve({ status: "failed", message: event.data.error, diagnostics: [], durationMs: 0 });
           return;
         }
-        setState({ status: "completed", result: event.data.result, error: null });
+        if (event.data.result.status === "completed") {
+          setState({ status: "completed", result: event.data.result, error: null });
+        } else {
+          setState({ status: "failed", result: event.data.result, error: event.data.result.message });
+        }
         resolve(event.data.result);
       };
       worker.onerror = (event) => {

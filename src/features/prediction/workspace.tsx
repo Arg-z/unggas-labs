@@ -114,7 +114,7 @@ export function PredictionWorkspace({ locale }: { locale: Locale }) {
     const input: Record<string, string> = {};
     for (const feature of result.runtime.features) {
       if (feature.type === "numeric") {
-        const range = result.runtime.inputRanges[feature.id];
+        const range = result.runtime.inputRanges[feature.id] ?? (result.runtime.family === "gompertz" || result.runtime.family === "logistic" ? result.runtime.inputRanges.ageDays : undefined);
         input[feature.id] = range ? String((range[0] + range[1]) / 2) : "0";
       } else {
         input[feature.id] = "";
@@ -217,6 +217,7 @@ export function PredictionWorkspace({ locale }: { locale: Locale }) {
       </Card>
 
       {trainer.error ? <Card className="mt-4 border-red-500/30 p-4 text-sm text-red-700 dark:text-red-300">{trainer.error}</Card> : null}
+      {trainer.result?.status === "failed" && !trainer.error ? <Card className="mt-4 border-red-500/30 p-4 text-sm text-red-700 dark:text-red-300">{trainer.result.message}</Card> : null}
       {completed ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
           <Card className="p-4">
