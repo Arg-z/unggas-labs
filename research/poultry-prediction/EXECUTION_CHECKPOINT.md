@@ -120,3 +120,20 @@
 - No production deploy, restart, `main` merge or Python backend.
 
 **Next executable action:** on instabox `muse-2`, check out `4149483`, run the complete Playwright Chromium/Firefox/WebKit suite against the production build; then run Lighthouse/accessibility/performance and write the Phase I report and Phase J acceptance register. Do not claim Final QA until those pass.
+
+## Phase I Final QA — candidate `a58d379`
+
+**Status:** `FINAL_QA_PARTIAL`; source complete and feature freeze active. No production deploy/restart, `main` merge or Python backend.
+
+- PASS: typecheck, ESLint, 239/239 unit/integration tests, isolated production build.
+- PASS: focused Product 003 Chromium E2E 4/4; existing core workflow E2E 1/1 (prior Chromium evidence).
+- Independent NumPy/SciPy verification: 70/72 checks. PASS for mean/linear/multiple/ridge/polynomial, preprocessing, metrics, Gompertz/logistic, ADG/DFI/CFI/FCR, egg calculations, forecast/backtest and leakage checks.
+- Confirmed and fixed: baseline fallback used the full-series mean, leaking held-out values. `a58d379` uses the pre-holdout mean; focused test added.
+- **Blocker E8:** linear prediction interval mismatch. App `661.0679–672.4123` vs independent `659.9138–673.5665`.
+- NOT RUN: full Chromium/Firefox/WebKit inventory, Lighthouse, formal performance benchmarks, security-header runtime audit, dependency-advisory disposition, staging/rollback rehearsal.
+- Acceptance: `E1–E7`, `E9`, `E11`, `E13–E16` PASS; `E8` FAIL; `E10`/`E12` not fully verified; S2–S6 blocked; L2 not reviewed; R2–R5 not verified.
+- Scientific release remains blocked by missing licensed data, independent scientific validation and approvals. No model is production-eligible.
+
+**Exact next executable actions:** resolve E8; run the complete Playwright inventory on Chromium/Firefox/WebKit at the resulting revision with one worker and zero retries; run Lighthouse/performance/security/staging/rollback; then complete the Phase J register.
+
+Evidence: `research/poultry-prediction/final-qa/`.
