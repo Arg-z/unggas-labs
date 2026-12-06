@@ -2,10 +2,10 @@
 
 **Date:** 2026-12-06  
 **Branch:** `mission-003-poultry-prediction`  
-**Latest commit:** `aa1f9dd`  
-**Tested revision:** `aa1f9dd`  
+**Latest code commit:** `b4742d0`  
+**Tested revision:** `b4742d0`  
 **Engineering status:** PARTIAL — no Final QA acceptance claimed  
-**Current phase:** C core complete; D partial; E/F pure utilities only; G partial; H–J not started
+**Current phase:** C complete; D foundations added; E/F pure utilities only; G partial; H–J not started
 
 ## Completed
 
@@ -51,6 +51,13 @@
 - Isolated production build (`NEXT_DIST_DIR=.next-prod`): **PASS** at `aa1f9dd`.
 - No full Chromium/Firefox/WebKit inventory, Lighthouse, performance suite, staging/rollback or full accessibility audit after the workspace addition.
 
+### Resume slice — `b4742d0` (2026-12-06)
+- Dataset version append UI and immutable version history are wired into dataset detail.
+- Added deterministic per-row diagnostics (`diagnostics.ts`), bounded batch prediction (`batch.ts`), artifact hash/integrity import (`artifact.ts`) and short-horizon forecast with rolling-origin backtest (`forecast.ts`).
+- Added chart components (`charts.tsx`) but they are not yet mounted in the workspace.
+- `pnpm typecheck`: PASS. `pnpm lint`: PASS. `pnpm test`: **231/231 PASS**. No production build/deploy.
+- Dataset version append has not yet received a dedicated automated test.
+
 ## Remaining
 
 ### Phase C
@@ -88,7 +95,10 @@
 - Production `e289c38` is untouched; no deployment, restart or `main` merge.
 
 ## Next executable action
-Add Phase C dataset-version append/history and Tree/RF feasibility disposition, then implement Phase E/F derived-target UI and Phase G artifact import/backup. After that, begin Phase H functional inventory and Phase I full regression.
+1. Mount `buildDiagnostics` + `charts.tsx` and bounded batch prediction in the workspace; add their focused tests.
+2. Add the Tree/RF disposition document and derive the DFI/CFI, FCR and egg-production/forecast workspaces from `derived.ts` and `forecast.ts`.
+3. Wire artifact import/integrity, model comparison, prediction-history UI and backup/restore into the registry/routes.
+4. Then execute Phase H inventory and Phase I full regression; do not claim Final QA before those passes.
 
 ## Evidence
 - `/var/tmp/p3-workspace-e2e4.log` — workspace 1/1 PASS
