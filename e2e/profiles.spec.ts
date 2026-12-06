@@ -14,7 +14,9 @@ async function createProfile(page: Page, name = "A6 Test profile") {
 }
 
 async function openProfile(page: Page, name: string) {
-  await page.goto("/feed-formulation/nutrient-profiles");
+  if (new URL(page.url()).pathname !== "/feed-formulation/nutrient-profiles") {
+    await page.goto("/feed-formulation/nutrient-profiles");
+  }
   const card = page.locator("div").filter({ has: page.getByText(name, { exact: false }) }).filter({ has: page.getByRole("link", { name: "Edit" }) }).last();
   await card.getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("button", { name: "Save profile" })).toBeVisible();
