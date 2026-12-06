@@ -1,0 +1,27 @@
+# UnggasLabs — project-scoped native Vibe configuration.
+#
+# Loaded only when this folder is trusted (see docs/agent/MULTI_AGENT_ARCHITECTURE.md).
+# Verified against Vibe CLI 3.2.1; every key below exists in that version's schema
+# (`vibe config schema`). Do not add keys that the schema does not define.
+#
+# Authentication is never stored here. The Mistral provider and its credentials come
+# from the user-level configuration on the host (~/.vibe/.env). No credential,
+# token, machine identifier or personal address belongs in this file.
+
+# The principal orchestrator is the entry point for every session in this repository.
+# Override per session with `vibe --agent default` for plain work.
+default_agent = "principal"
+
+# Native subagent controls (Vibe 3.2.1):
+#   max_concurrent_subagents — subagents running a turn at the same time; a spawn or
+#                              message beyond it fails until one finishes its turn.
+#   max_subagents            — subagents alive at once; a spawn beyond it closes the
+#                              subagent that has waited longest.
+# Conservative on purpose: a 2 vCPU source host and one 4 vCPU test host cannot serve
+# more genuinely parallel engineering work than this.
+enable_subagents = true
+max_concurrent_subagents = 3
+max_subagents = 8
+
+# Keep the native subagent status list and transcript views available for monitoring.
+show_subagent_status_list = true

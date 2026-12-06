@@ -13,8 +13,29 @@ Detailed policy lives in `docs/agent/`. This file is the index and the hard rule
 | `docs/agent/TESTING_POLICY.md` | Where tests run, how evidence is recorded |
 | `docs/agent/SCIENTIFIC_POLICY.md` | The difference between engineering, numerical, scientific and licensing status |
 | `docs/agent/PRODUCT_ROADMAP.md` | What is shipped, what is blocked, what is not authorized |
+| `docs/agent/MULTI_AGENT_ARCHITECTURE.md` | The native agent team: roles, models, boundaries, concurrency, verification |
+| `docs/agent/AGENT_EXECUTION_POLICY.md` | How the principal delegates, sequences, integrates and reports |
+| `docs/agent/MODEL_REGISTRY.md` | Which model identifiers actually resolve, and how to prove it |
+| `docs/agent/OBSERVABILITY.md` | How to see what the team is doing, and what the runtime will not tell you |
 | `docs/agent/CURRENT_STATE.md` | The snapshot: revisions, gates, resources |
 | `docs/agent/HANDOVER.md` | How to pick up the next mission |
+
+## The agent team
+
+This repository carries a project-scoped native Vibe configuration in `.vibe/`. Sessions start as
+the **principal orchestrator**, which delegates to seven specialist subagents. Models, boundaries
+and the exact verification procedure are in `docs/agent/MULTI_AGENT_ARCHITECTURE.md`.
+
+Two things to know before you rely on it:
+
+- The configuration loads only in a **trusted** folder. An untrusted folder silently falls back to
+  the `default` agent. If the principal is not active, check trust first.
+- Per-agent `enabled_tools`/`disabled_tools` are **not enforced** by this build's harness. A
+  "read-only" role can physically write; it is instructed not to, and the principal must review the
+  diff. Never claim a sandbox you do not have.
+
+Escalation of authority is unchanged: the principal is the only role that finalizes project-wide
+acceptance, commits, pushes or coordinates integration. Every other role reports and stops.
 
 ## Current mission constraints
 

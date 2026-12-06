@@ -28,6 +28,28 @@ Working trees are clean at `7e233c4` on both hosts.
 - Product 004: **NOT AUTHORIZED**, not defined.
 - Model ranking: blocked by design. Trees/RF/Richards: deliberately absent.
 
+## Agent team
+
+Configured and runtime-verified 2026-12-06 on **Vibe CLI 3.2.1**. Configuration and model
+resolution are in `.vibe/`, described in `MULTI_AGENT_ARCHITECTURE.md` and `MODEL_REGISTRY.md`.
+
+| Agent | Model (runtime-verified) |
+|---|---|
+| `principal` | `mistral-large-4-0` |
+| `developer`, `frontend` | `deepseek-v4-1-flash-1017` |
+| `scientific`, `security` | `zai-glm-5-3` |
+| `qa`, `documentation` | `zai-glm-5-3-flash` |
+| `reviewer` | `mistral-large-4-0` |
+
+- Concurrency: `max_concurrent_subagents = 3`, `max_subagents = 8`. The 4th simultaneous spawn is
+  rejected at runtime — verified.
+- Delegation to all seven specialists, with runtime model identity per child, was verified. Not
+  simulated.
+- **Limitation:** per-agent `enabled_tools`/`disabled_tools` are not enforced by this build's
+  harness. Read-only roles are mandated read-only, not sandboxed.
+- **Before use:** the folder must be trusted, otherwise `.vibe/` is ignored and sessions fall back
+  to the `default` agent.
+
 ## Infrastructure
 
 ### AWS Lightsail — source and production

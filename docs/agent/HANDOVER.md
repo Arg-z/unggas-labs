@@ -35,14 +35,31 @@ If any of them fails, that is your first finding. Report it; do not paper over i
 1. `AGENTS.md` — the contract.
 2. `docs/agent/CURRENT_STATE.md` — where things stand, with measured numbers.
 3. `docs/agent/PROJECT_CONTEXT.md` — what the product is and where truth lives.
-4. The policy that matches your task: `TESTING_POLICY.md`, `SCIENTIFIC_POLICY.md`,
-   `DEVELOPMENT_POLICY.md`.
-5. The product's own acceptance register before you believe any status:
+4. `docs/agent/MULTI_AGENT_ARCHITECTURE.md` — the team you are part of, and its real boundaries.
+5. The policy that matches your task: `AGENT_EXECUTION_POLICY.md`, `TESTING_POLICY.md`,
+   `SCIENTIFIC_POLICY.md`, `DEVELOPMENT_POLICY.md`.
+6. The product's own acceptance register before you believe any status:
    `research/poultry-prediction/final-qa/PHASE_J_ACCEPTANCE.md`,
    `research/feed-formulation/final-qa/RELEASE_GATE_REGISTER.md`.
 
 Do not read the whole `research/` tree to start. It is large on purpose; go to the register first and
 follow references outward.
+
+## 2a. Starting a session as the principal
+
+`default_agent = "principal"` in `.vibe/config.toml`, but that file loads only in a trusted folder.
+On a fresh machine the trust prompt appears once; accept it. Confirm you are the principal, not the
+fallback:
+
+```bash
+cd /home/ubuntu/unggas-labs
+vibe
+```
+
+If the session behaves like a plain agent, trust did not take. Use `--trust` for one invocation, or
+trust the folder, and start again. Then check the team is intact with the read-only procedure in
+`MULTI_AGENT_ARCHITECTURE.md` §8 — one cheap `reviewer` delegation, and read `subagents[].model`
+from the export.
 
 ## 3. The two-host rule, in practice
 
