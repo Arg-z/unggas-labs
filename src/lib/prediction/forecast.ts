@@ -93,6 +93,9 @@ export function forecastSeries(input: ForecastInput): ForecastResult {
     const holdout = Math.min(3, series.length - 1);
     const trainValues = values.slice(0, series.length - holdout);
     const trainMean = trainValues.reduce((sum, value) => sum + value, 0) / trainValues.length;
+    // The fallback must use only the pre-holdout mean; using the full-series mean
+    // would leak held-out observations into the forecast.
+    predict = () => trainMean;
     metrics = evaluate(values.slice(series.length - holdout), values.slice(series.length - holdout).map(() => trainMean));
   }
 

@@ -140,9 +140,11 @@ describe("Product 003 module integration", () => {
   });
 
   it("falls back to the mean baseline for short series and claims no interval", () => {
-    const result = forecastSeries({ series: [{ day: 1, value: 0.6 }, { day: 2, value: 0.62 }, { day: 3, value: 0.58 }, { day: 4, value: 0.61 }], horizon: 7, kind: "rate" });
+    const series = [{ day: 1, value: 0.6 }, { day: 2, value: 0.62 }, { day: 3, value: 0.58 }, { day: 4, value: 0.61 }];
+    const result = forecastSeries({ series, horizon: 7, kind: "rate" });
     expect(result.model).toBe("mean_baseline");
     expect(result.points.every((point) => point.lower === null && point.upper === null)).toBe(true);
+    expect(result.points.every((point) => Math.abs(point.value - series[0].value) < 1e-12)).toBe(true);
     expect(result.warnings.some((warning) => warning.includes("mean baseline"))).toBe(true);
   });
 });

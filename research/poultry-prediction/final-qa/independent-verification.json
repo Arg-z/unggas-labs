@@ -1,0 +1,384 @@
+{
+  "revision": "2aea93006b226d8f592629ef159c4ce532ae41eb",
+  "environment": {
+    "python": "3.12.3",
+    "numpy": "1.26.4",
+    "scipy": "1.11.4"
+  },
+  "checks": [
+    {
+      "check": "split IDs disjoint",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "group isolation",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "target excluded from features",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "preprocessing fitted on training age mean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "preprocessing fitted on training age scale",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "multiple linear coefficients",
+      "pass": true,
+      "detail": "actual=3.979039320256561e-13 expected=0 rel_tol=1e-09"
+    },
+    {
+      "check": "multiple linear test predictions",
+      "pass": true,
+      "detail": "actual=6.821210263296962e-13 expected=0 rel_tol=1e-08"
+    },
+    {
+      "check": "simple linear coefficients",
+      "pass": true,
+      "detail": "actual=4.547473508864641e-13 expected=0 rel_tol=1e-09"
+    },
+    {
+      "check": "ridge coefficients",
+      "pass": true,
+      "detail": "actual=2.2737367544323206e-13 expected=0 rel_tol=1e-09"
+    },
+    {
+      "check": "polynomial coefficients",
+      "pass": true,
+      "detail": "actual=4.547473508864641e-13 expected=0 rel_tol=1e-09"
+    },
+    {
+      "check": "mean baseline",
+      "pass": true,
+      "detail": "actual=1182.991319158423 expected=1182.9913191584233 rel_tol=1e-12"
+    },
+    {
+      "check": "train mae",
+      "pass": true,
+      "detail": "actual=2.3658995739976034 expected=2.3658995739976034 rel_tol=1e-10"
+    },
+    {
+      "check": "train mse",
+      "pass": true,
+      "detail": "actual=7.5548383158652515 expected=7.5548383158652515 rel_tol=1e-10"
+    },
+    {
+      "check": "train rmse",
+      "pass": true,
+      "detail": "actual=2.748606613516247 expected=2.748606613516247 rel_tol=1e-10"
+    },
+    {
+      "check": "train r2",
+      "pass": true,
+      "detail": "actual=0.9999299018416714 expected=0.9999299018416714 rel_tol=1e-10"
+    },
+    {
+      "check": "train bias",
+      "pass": true,
+      "detail": "actual=-2.2737367544323207e-14 expected=-2.2737367544323207e-14 rel_tol=1e-10"
+    },
+    {
+      "check": "train mape",
+      "pass": true,
+      "detail": "actual=0.22165678719057974 expected=0.22165678719057974 rel_tol=1e-10"
+    },
+    {
+      "check": "validation mae",
+      "pass": true,
+      "detail": "actual=4.328979409730129 expected=4.328979409730129 rel_tol=1e-10"
+    },
+    {
+      "check": "validation mse",
+      "pass": true,
+      "detail": "actual=25.594206964142124 expected=25.59420696414212 rel_tol=1e-10"
+    },
+    {
+      "check": "validation rmse",
+      "pass": true,
+      "detail": "actual=5.0590717492581705 expected=5.0590717492581705 rel_tol=1e-10"
+    },
+    {
+      "check": "validation r2",
+      "pass": true,
+      "detail": "actual=0.9997595060078012 expected=0.9997595060078012 rel_tol=1e-10"
+    },
+    {
+      "check": "validation bias",
+      "pass": true,
+      "detail": "actual=-0.5167691273748801 expected=-0.5167691273748801 rel_tol=1e-10"
+    },
+    {
+      "check": "validation mape",
+      "pass": true,
+      "detail": "actual=0.3991272208256936 expected=0.39912722082569363 rel_tol=1e-10"
+    },
+    {
+      "check": "test mae",
+      "pass": true,
+      "detail": "actual=4.799484196222442 expected=4.799484196222442 rel_tol=1e-10"
+    },
+    {
+      "check": "test mse",
+      "pass": true,
+      "detail": "actual=27.037581223472966 expected=27.037581223472973 rel_tol=1e-10"
+    },
+    {
+      "check": "test rmse",
+      "pass": true,
+      "detail": "actual=5.199767420132651 expected=5.199767420132652 rel_tol=1e-10"
+    },
+    {
+      "check": "test r2",
+      "pass": true,
+      "detail": "actual=0.9997482334350971 expected=0.9997482334350971 rel_tol=1e-10"
+    },
+    {
+      "check": "test bias",
+      "pass": true,
+      "detail": "actual=-0.08113213756732876 expected=-0.08113213756732876 rel_tol=1e-10"
+    },
+    {
+      "check": "test mape",
+      "pass": true,
+      "detail": "actual=0.43721301398537477 expected=0.43721301398537477 rel_tol=1e-10"
+    },
+    {
+      "check": "gompertz parameters vs scipy",
+      "pass": true,
+      "detail": "app=[2495.770926686006, 0.0600947829008595, 34.968338771594595] scipy=[2495.7887765413657, 0.06009430512205409, 34.96847451402656]"
+    },
+    {
+      "check": "gompertz predictions vs scipy",
+      "pass": true,
+      "detail": "max_rel=2.40645e-05"
+    },
+    {
+      "check": "logistic parameters vs scipy",
+      "pass": true,
+      "detail": "app=[2498.6789292310787, 0.08004465558831059, 27.983942438848384] scipy=[2498.6808509421435, 0.08004455731754428, 27.983965619285826]"
+    },
+    {
+      "check": "logistic predictions vs scipy",
+      "pass": true,
+      "detail": "max_rel=6.97814e-07"
+    },
+    {
+      "check": "forecast slope",
+      "pass": true,
+      "detail": "actual=0.009970278143452279 expected=0.009970278143452258 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast intercept",
+      "pass": true,
+      "detail": "actual=0.5004065424439917 expected=0.5004065424439923 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast rolling-origin holdout n",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "forecast backtest MAE",
+      "pass": true,
+      "detail": "actual=0.0017696387477606674 expected=0.0017696387477606674 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast residual standard error",
+      "pass": true,
+      "detail": "actual=0.0015576589338781022 expected=0.0015576589338781059 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast point 15",
+      "pass": true,
+      "detail": "actual=0.649960714595776 expected=0.6499607145957762 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 15",
+      "pass": true,
+      "detail": "actual=0.6460630943059926 expected=0.6460634291012666 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 15",
+      "pass": true,
+      "detail": "actual=0.6538583348855593 expected=0.6538580000902858 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 16",
+      "pass": true,
+      "detail": "actual=0.6599309927392282 expected=0.6599309927392284 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 16",
+      "pass": true,
+      "detail": "actual=0.6559307859613343 expected=0.6559311295685162 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 16",
+      "pass": true,
+      "detail": "actual=0.6639311995171221 expected=0.6639308559099406 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 17",
+      "pass": true,
+      "detail": "actual=0.6699012708826805 expected=0.6699012708826807 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 17",
+      "pass": true,
+      "detail": "actual=0.6657887119589314 expected=0.6657890652168655 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 17",
+      "pass": true,
+      "detail": "actual=0.6740138298064295 expected=0.6740134765484959 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 18",
+      "pass": true,
+      "detail": "actual=0.6798715490261328 expected=0.6798715490261329 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 18",
+      "pass": true,
+      "detail": "actual=0.6756376496615364 expected=0.6756380133422932 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 18",
+      "pass": true,
+      "detail": "actual=0.6841054483907292 expected=0.6841050847099726 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 19",
+      "pass": true,
+      "detail": "actual=0.689841827169585 expected=0.6898418271695852 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 19",
+      "pass": true,
+      "detail": "actual=0.6854783488494172 expected=0.6854787236606638 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 19",
+      "pass": true,
+      "detail": "actual=0.6942053054897528 expected=0.6942049306785066 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 20",
+      "pass": true,
+      "detail": "actual=0.6998121053130373 expected=0.6998121053130375 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 20",
+      "pass": true,
+      "detail": "actual=0.6953115210660266 expected=0.6953119076543096 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 20",
+      "pass": true,
+      "detail": "actual=0.704312689560048 expected=0.7043123029717654 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast point 21",
+      "pass": true,
+      "detail": "actual=0.7097823834564896 expected=0.7097823834564897 rel_tol=1e-09"
+    },
+    {
+      "check": "forecast lower 21",
+      "pass": true,
+      "detail": "actual=0.7051378328462443 expected=0.7051382318008571 rel_tol=1e-06"
+    },
+    {
+      "check": "forecast upper 21",
+      "pass": true,
+      "detail": "actual=0.7144269340667349 expected=0.7144265351121223 rel_tol=1e-06"
+    },
+    {
+      "check": "short series baseline fallback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "baseline points use first observed mean",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "baseline claims no interval",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "linear uncertainty lower",
+      "pass": false,
+      "detail": "actual=661.0678989933615 expected=659.9137560444892 rel_tol=1e-08"
+    },
+    {
+      "check": "linear uncertainty upper",
+      "pass": false,
+      "detail": "actual=672.4123407491256 expected=673.5664836979979 rel_tol=1e-08"
+    },
+    {
+      "check": "ADG",
+      "pass": true,
+      "detail": "actual=71.42857142857143 expected=71.42857142857143 rel_tol=1e-12"
+    },
+    {
+      "check": "FCR",
+      "pass": true,
+      "detail": "actual=1 expected=1.0 rel_tol=1e-12"
+    },
+    {
+      "check": "CFI",
+      "pass": true,
+      "detail": "actual=1050 expected=1050 rel_tol=1e-12"
+    },
+    {
+      "check": "DFI",
+      "pass": true,
+      "detail": "actual=75 expected=75.0 rel_tol=1e-12"
+    },
+    {
+      "check": "hen-day",
+      "pass": true,
+      "detail": "actual=1 expected=1.0 rel_tol=1e-12"
+    },
+    {
+      "check": "hen-housed",
+      "pass": true,
+      "detail": "actual=0.9090909090909091 expected=0.9090909090909091 rel_tol=1e-12"
+    },
+    {
+      "check": "egg count",
+      "pass": true,
+      "detail": "actual=100 expected=100 rel_tol=1e-12"
+    },
+    {
+      "check": "egg mass",
+      "pass": true,
+      "detail": "actual=60 expected=60 rel_tol=1e-12"
+    }
+  ],
+  "passed": 70,
+  "total": 72,
+  "failed": [
+    {
+      "check": "linear uncertainty lower",
+      "pass": false,
+      "detail": "actual=661.0678989933615 expected=659.9137560444892 rel_tol=1e-08"
+    },
+    {
+      "check": "linear uncertainty upper",
+      "pass": false,
+      "detail": "actual=672.4123407491256 expected=673.5664836979979 rel_tol=1e-08"
+    }
+  ]
+}
