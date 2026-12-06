@@ -108,7 +108,28 @@ A specialist's summary is a claim. Before you repeat it:
 - Config that does not load: read the startup warning. A project `.vibe/` is ignored entirely in an
   untrusted folder, and the session silently starts on `default`.
 
-## 8. Consolidated reporting
+## 8. Token efficiency
+
+The team exists to spend model tokens where they change the outcome, not on ceremony.
+
+- **Minimum specialists per task.** Activate only the roles the task actually needs. A checkpoint that
+  needs one reviewer spawns one reviewer. Never activate all seven to "check" anything; the seven-role
+  delegation suite was verified once and is not re-run unless configuration changes invalidate it.
+- **Narrow briefs, relevant context only.** The brief carries the task, the file scope and the paths
+  the child must read — not the whole mission history. Point at retained evidence (`research/`,
+  acceptance registers, `docs/agent/CURRENT_STATE.md`) instead of pasting logs or re-reading large
+  documentation trees.
+- **No duplicated exploration or verification.** One child investigates an area; others reference its
+  report. Two children never read the same large tree or run the same suite.
+- **One consolidated report.** Findings come back to the principal and go to the owner as one report;
+  intermediate recaps are not repeated upward.
+- **Token usage is read, never estimated.** Report only numbers from the runtime export
+  (`--output-dir .../export.json`: `usage` per session and per subagent, `cost_usd`). `cost_usd` is
+  `0.0` on this installation — unpriced, not free. No subscription or cost forecasts.
+- **Model assignments change only explicitly.** Never re-point a role at another model silently; a
+  change is a config commit with a reason, and the runtime record (`subagents[].model`) is the proof.
+
+## 9. Consolidated reporting
 
 One report per mission, to the owner, in this order:
 

@@ -45,8 +45,19 @@ resolution are in `.vibe/`, described in `MULTI_AGENT_ARCHITECTURE.md` and `MODE
   rejected at runtime — verified.
 - Delegation to all seven specialists, with runtime model identity per child, was verified. Not
   simulated.
-- **Limitation:** per-agent `enabled_tools`/`disabled_tools` are not enforced by this build's
-  harness. Read-only roles are mandated read-only, not sandboxed.
+- **Enforced session-level controls** (added 2026-12-06, runtime-probed with disposable files):
+  `outside_workdir = "deny"` on `write_file`/`edit` blocks out-of-repo writes for every role
+  including subagents; `[tools.bash]` sensitive command/file patterns always require approval; the
+  `pre_tool` guard hook `.vibe/hooks.toml` → `.vibe/hooks/agent_guard.py` (strict, fail-closed)
+  deterministically denies writes/shell access to production releases, `/etc`, `~/.vibe`,
+  `~/.config/instabox` and credential material, and denies all git mutations from subagents.
+  See `MULTI_AGENT_ARCHITECTURE.md` §3a.
+- **Limitation (unchanged):** per-agent `enabled_tools`/`disabled_tools` are not enforced by this
+  build's harness. Read-only roles are mandated read-only; a subagent can still write **inside** the
+  working directory, so the principal reviews every diff. Policy-only, not isolation.
+- **Not implemented (needs owner approval):** OS-level least privilege (dedicated user / file
+  ownership) and production permission changes. No session sandbox exists in the 3.2.1 config
+  schema; `vibe --worktree` is the available restricted workspace.
 - **Before use:** the folder must be trusted, otherwise `.vibe/` is ignored and sessions fall back
   to the `default` agent.
 

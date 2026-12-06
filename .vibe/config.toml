@@ -25,3 +25,59 @@ max_subagents = 8
 
 # Keep the native subagent status list and transcript views available for monitoring.
 show_subagent_status_list = true
+
+# --- Permission hardening (mission: multi-agent security hardening) ----------------
+# All keys below exist in the Vibe 3.2.1 config schema (`vibe config schema`) and are
+# enforced by the harness per tool call, session-wide — including for subagent calls,
+# which share the session's resolver. This is different from per-agent
+# enabled_tools/disabled_tools in .vibe/agents/*.toml, which 3.2.1 does NOT enforce on
+# the Unified Harness path (see docs/agent/MULTI_AGENT_ARCHITECTURE.md §3).
+#
+# Filesystem restriction: writes and edits may not leave the working directory.
+# The principal only ever writes inside this repository, so "deny" costs it nothing,
+# while it blocks every session participant (subagents included) from writing to
+# production releases, credentials or unrelated files. Reads outside the workdir stay
+# at the global default "ask" so host inspection (instabox key path, /tmp exports)
+# keeps working behind an approval prompt.
+outside_workdir = "ask"
+
+[tools.write_file]
+outside_workdir = "deny"
+
+[tools.edit]
+outside_workdir = "deny"
+
+# Shell hardening. sensitive_patterns are command prefixes that always require
+# approval (never auto-approved); sensitive_file_patterns are file globs whose read
+# by shell tools always requires approval even under an ALWAYS permission. Both are
+# enforced by the per-call resolver. The deterministic (non-prompt) backstop for
+# dangerous commands and secret paths is the pre_tool guard hook in
+# .vibe/hooks.toml -> .vibe/hooks/agent_guard.py.
+[tools.bash]
+sensitive_patterns = [
+  "sudo",
+  "systemctl",
+  "nginx",
+  "ufw",
+  "iptables",
+  "chmod",
+  "chown",
+  "pkill",
+  "git push",
+  "git reset --hard",
+  "git clean",
+  "rm -rf",
+]
+sensitive_file_patterns = [
+  "**/.env",
+  "**/.env.*",
+  "**/.env*",
+  "**/*api-key*",
+  "**/*secret*",
+  "**/*credential*",
+  "**/*token*",
+  "**/*.pem",
+  "**/id_rsa*",
+  "/home/ubuntu/releases/**",
+  "/etc/**",
+]

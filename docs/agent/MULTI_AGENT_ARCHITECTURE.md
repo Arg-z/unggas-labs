@@ -53,28 +53,56 @@ truth, and it is what the model actually reads. Model identifiers are in `MODEL_
 
 ## 3. Permission boundaries — read this before trusting them
 
-**What is enforced by the runtime:**
+Two different layers exist. Do not conflate them.
 
-- Only the principal can commit and push — by instruction, and by being the only role whose brief
-  includes it.
-- Subagents are **not given the `agents` connector**. Verified: a `developer` subagent reported
-  `tools.agents` as undefined and could not delegate. Recursion is blocked natively, not by list.
-- The session approval policy still gates tool calls, including a subagent's.
+### 3a. Enforced by the runtime (verified on 3.2.1, including for subagent calls)
 
-**What is not enforced:**
+Session-level controls in `.vibe/config.toml` and `.vibe/hooks.toml` are applied by the harness's
+per-call resolver to **every** tool call in the session, subagent calls included (a subagent call
+carries a non-empty `parent_session_id`, which the guard hook uses). Runtime-probed 2026-12-06 with
+disposable files only:
 
-- Per-agent `enabled_tools` / `disabled_tools` are **ignored for subagents on the Unified Harness
-  path in 3.2.1**. Verified directly: an agent declaring `enabled_tools = ["file_system.read_file"]`
-  and another declaring `disabled_tools = ["file_system.write_file", "file_system.edit"]` both
-  advertised the same eight-tool surface, including `write_file`, `edit` and `bash`. Short names and
-  qualified names both failed to bind.
+| Control | Mechanism | Verified effect |
+|---|---|---|
+| `outside_workdir = "deny"` on `[tools.write_file]` and `[tools.edit]` | config schema, per-tool override | subagent `write_file` to `/tmp/...` returned `tool_denied` (`approvalSource: "never"`); file absent |
+| Global `outside_workdir = "ask"` (default) | config schema | out-of-workdir reads/writes by any role require approval; in headless mode an unanswered prompt **fails closed** (`tool_denied` by approval callback) |
+| `[tools.bash] sensitive_patterns` / `sensitive_file_patterns` | config schema, per-call resolver | `sudo`, `systemctl`, `git push`, `git reset --hard`, `rm -rf`, … and reads of `**/.env*`, `**/*api-key*`, `/home/ubuntu/releases/**`, `/etc/**` always require approval, even under an ALWAYS permission |
+| `pre_tool` guard hook (`.vibe/hooks.toml` → `.vibe/hooks/agent_guard.py`, `strict = true`) | `hooks.toml`; stdout `{"decision":"deny","reason":...}` blocks the call, fail-closed on hook error | subagent bash `ls /home/ubuntu/releases` and a credential-path write were both blocked with `Denied tool 'bash'` notices naming `unggaslabs-agent-guard`; subagent `git commit`/`git push` denied; normal in-workdir subagent reads and shell calls executed unaffected |
+| Subagents are **not given the `agents` connector** | native | verified: a `developer` subagent reported `tools.agents` as undefined; recursion is blocked natively |
+
+What the guard deterministically denies (any caller): writes/edits targeting `/home/ubuntu/releases`,
+`/etc`, `~/.vibe`, `~/.config/instabox`, credential-like paths; shell commands touching production
+releases, credential material, service control (`systemctl` except read-only `is-active`/`status`,
+`nginx`, `ufw`/`iptables`), destructive git (`reset --hard`, `clean -f`), `rm -rf`, disk writes. For
+**subagents only** it also denies all git state changes (`commit`, `push`, `reset`, `stash`, …) —
+integration is principal-only, now by enforcement, not only by policy. For the principal, `git push`
+stays behind the `sensitive_patterns` approval prompt, since pushes happen only with explicit owner
+authorization.
+
+### 3b. Not enforced — policy only
+
+- Per-agent `enabled_tools` / `disabled_tools` in `.vibe/agents/*.toml` are **ignored for subagents
+  on the Unified Harness path in 3.2.1**. Verified directly: an agent declaring
+  `enabled_tools = ["file_system.read_file"]` and another declaring
+  `disabled_tools = ["file_system.write_file", "file_system.edit"]` both advertised the same
+  eight-tool surface, including `write_file`, `edit` and `bash`. Short names and qualified names both
+  failed to bind.
 
 Consequence: **"read-only" describes the role's mandate and its instructions, not a sandbox.** A
-`security` or `reviewer` subagent physically can write; it is told not to, and the principal must
+`security` or `reviewer` subagent physically can write inside the working directory; it is told not
+to, the guard hook blocks writes outside it and writes to protected paths, and the principal must
 review the diff before integrating anything. Do not describe these roles as incapable of writing.
 
 The `enabled_tools`/`disabled_tools` lists stay in the files: they are valid, they state intent, and
 they bind on a runtime that honours them. Every file that declares one carries the caveat inline.
+
+### 3c. Approval policies are prompts, not isolation
+
+`default_approval_policy` (`ask` / `accept-edits` / `smart-approve` / `auto-approve`), per-tool
+`permission` (`always`/`ask`/`never`) and `approval_timeout_seconds` are enforced by the harness, but
+they gate on a human (or a timeout) answering. In interactive sessions they prompt; in headless `-p`
+sessions an unanswered prompt fails closed. They are a gate in front of the controls in §3a, not a
+substitute for them. Do not claim prompt-level restrictions are technical isolation.
 
 ## 4. Concurrency
 
@@ -176,7 +204,8 @@ agent's self-description.
 
 ## 10. Known limitations
 
-1. Per-agent tool filtering is not honoured (§3). Read-only is a mandate, not a sandbox.
+1. Per-agent tool filtering is not honoured (§3b). Read-only is a mandate backed by §3a controls, not
+   a sandbox: a subagent can still write **inside** the working directory.
 2. `agents.list_configs` is documented but **not exposed** in 3.2.1. Use `agents.spawn`,
    `agents.list`, `agents.send_message`, `agents.interrupt`.
 3. No provider-side model attestation. `subagents[].model` is the runtime's record.
@@ -184,3 +213,8 @@ agent's self-description.
 5. Untrusted folder = silent fallback to `default`; trust is per-machine, never committed.
 6. The interactive TUI's subagent status list is the only live monitor; there is no dashboard, by
    design, because the AWS host belongs to production.
+7. No session sandbox / process isolation is exposed in the 3.2.1 config schema (a `sandbox` field
+   exists only in the app-server protocol, not in `config.toml`). The restricted-workspace option is
+   `vibe --worktree` (a git worktree under `$VIBE_HOME/worktrees`) plus `--add-dir`. OS-level least
+   privilege (dedicated user, file ownership) is possible but changes host access policy and needs
+   explicit owner approval — **not implemented**.

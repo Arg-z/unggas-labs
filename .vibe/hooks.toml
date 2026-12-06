@@ -1,0 +1,24 @@
+# UnggasLabs pre_tool guard — deterministic tool-call enforcement for Vibe 3.2.1.
+#
+# Supported hook points in 3.2.1: pre_agent, pre_llm, post_llm, post_agent,
+# pre_tool, post_tool, notification, session_start, session_end. `match` selects
+# tools for pre_tool/post_tool; "*" runs the guard on every tool call, and the
+# script itself decides allow/deny from the stdin payload (tool_name, tool_input,
+# cwd, parent_session_id — non-empty for subagent calls).
+#
+# stdout contract: empty = allow; {"decision": "deny", "reason": "..."} = block.
+# strict = true makes a guard failure fail closed (the call is blocked), so a
+# broken guard cannot silently allow everything. timeout is seconds.
+#
+# The guard enforces what approval prompts only nudge toward: protected paths,
+# credential material, service-control commands, and principal-only git mutations.
+# See docs/agent/MULTI_AGENT_ARCHITECTURE.md §3 for the enforced/policy-only split.
+
+[[hooks]]
+name = "unggaslabs-agent-guard"
+type = "pre_tool"
+command = "python3 .vibe/hooks/agent_guard.py"
+match = "*"
+strict = true
+timeout = 10
+description = "Deny tool calls that target production releases, credentials, service-control commands, or (for subagents) git mutations."
