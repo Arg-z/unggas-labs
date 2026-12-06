@@ -31,7 +31,7 @@ test.describe("persistence and interchange", () => {
     await page.getByRole("button", { name: "Run optimization" }).click();
     await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: /^Save$/ }).click();
-    await expect(page.getByText(/Saved/).first()).toBeVisible();
+    await expect(page.getByText(/Saved .* locally/).first()).toBeVisible();
     await page.goto("/feed-formulation/history");
     await expect(page.getByText("Restore as new input").first()).toBeVisible();
     await page.getByRole("link", { name: "Restore as new input" }).first().click();
@@ -70,7 +70,7 @@ test.describe("persistence and interchange", () => {
     await page.getByRole("button", { name: "Run optimization" }).click();
     await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: /^Save$/ }).click();
-    await expect(page.getByText(/Saved/).first()).toBeVisible();
+    await expect(page.getByText(/Saved .* locally/).first()).toBeVisible();
 
     await page.goto("/feed-formulation/saved-formulas");
     await expect(page.getByText(/New Broiler starter/).first()).toBeVisible();

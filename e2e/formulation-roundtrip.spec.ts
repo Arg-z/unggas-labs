@@ -36,7 +36,7 @@ test("formulation JSON downloads through the UI and re-imports as historical, un
   await page.getByRole("button", { name: "Run optimization" }).click();
   await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: /^Save$/ }).click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await expect(page.getByText(/Saved .* locally/).first()).toBeVisible();
 
   await page.goto("/feed-formulation/saved-formulas");
   await expect(page.getByText(/New Broiler starter/).first()).toBeVisible();

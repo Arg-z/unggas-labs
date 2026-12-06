@@ -29,7 +29,7 @@ test("historical formulation snapshot stays immutable after price, profile and c
   await page.getByRole("button", { name: "Run optimization" }).click();
   await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: /^Save$/ }).click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await expect(page.getByText(/Saved .* locally/).first()).toBeVisible();
 
   const firstPrice = page.locator("tbody tr").first().locator('input[type="number"]').first();
   const originalPrice = await firstPrice.inputValue();
@@ -48,7 +48,7 @@ test("historical formulation snapshot stays immutable after price, profile and c
   await page.getByRole("button", { name: "Run optimization" }).click();
   await expect(page.getByRole("heading", { name: "Optimization result" })).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: /^Save$/ }).click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await expect(page.getByText(/Saved .* locally/).first()).toBeVisible();
 
   await page.reload();
   const after = await readHistory(page);
