@@ -98,3 +98,17 @@ Raw reports: `lighthouse-reports.tgz`; summary: `lighthouse-summary.tsv`.
 - **CSV export review:** dataset export is JSON; prediction-history CSV is derived from fixed metadata/JSON input. Batch CSV does not neutralize formula-leading string feature values; this remains a residual security risk.
 - **Performance:** numeric suite retained. Browser worker/IndexedDB/backup benchmark did not complete because the Train control became disabled during repeated runs; no fabricated result.
 - **Status:** `FINAL_QA_PARTIAL`. R2/R3 closed; performance benchmark completion and CSV formula-injection mitigation remain mandatory before engineering PASS.
+
+## FINAL CLOSURE — source `796f2f9` (supersedes earlier partial status)
+
+**Status: `FINAL_QA_PASS` for engineering acceptance.** Production release remains blocked by scientific and licensing gates.
+
+- R2 PASS: isolated production staging, disposable persistent profile, CSP/headers, assets, hydration, import/train/predict/save/reload, fixture isolation.
+- R3 PASS: previous `2aea930` on the same isolated origin; Product 001/002/003 records and DB versions preserved; candidate restored and re-verified.
+- CSV security: centralized `escapeCsvCell`; formula-leading strings neutralized, numeric values preserved, quoting/escaping retained; applied to batch, history, egg, feed-formulation and optimization CSV paths.
+- CSV verification: `tests/csv-safety.test.ts` plus full unit suite **244/244 PASS**; affected browser regression **33/33 PASS** across Chromium/Firefox/WebKit at `796f2f9`; production build PASS.
+- Performance: 10,000-observation browser run completed (cold 536.6 ms; warm 481.8 ms median/504.0 ms p95; cancel 154.8/247.5 ms n=3; app reads 111/129.8 ms; history 0.7/1.0 ms; model store/retrieve 1.1/1.2 ms; backup serialization 101/116.7 ms; 1k writes 36.4/54.2 ms; restore 40.6/75.5 ms). No errors.
+- Security: CSP/headers PASS; advisories 0 critical/high, 2 moderate (`uuid`/`glob` via `exceljs`) and 1 low (`katex`) documented as accepted residual risk; no upgrades.
+- Model comparison: ranking remains blocked; no common holdout identifiers/split membership. This is a safe product limitation, not an unearned PASS.
+- E1–E16 and R1–R5: PASS for engineering/release infrastructure. S1 numerical evidence retained; S2–S6 blocked by missing licensed population data/external scientific review. L1/L3/L4 pass in code; L2 redistribution review remains a licensing gate. O1–O5 deferred.
+- No deploy, restart, `main` merge or Product 004 work.

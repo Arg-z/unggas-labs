@@ -173,3 +173,10 @@ Evidence: `research/poultry-prediction/final-qa/`.
 - R2 PASS: isolated production build, disposable profile, hydration, assets, import/train/predict/save/reload, headers, fixture isolation.
 - R3 PASS: previous `2aea930` on same origin; Product 001/002/003 records and DB versions preserved; candidate restored and re-verified.
 - Remaining mandatory: complete browser worker/IndexedDB/backup benchmark; mitigate or formally accept CSV formula-injection risk; final Phase J sign-off. Status: FINAL_QA_PARTIAL.
+
+## FINAL CLOSURE — `796f2f9`
+
+- CSV formula injection mitigated centrally and applied to every CSV export path; 244/244 unit tests, 33/33 affected browser tests, production build PASS.
+- Browser performance benchmark completed without errors at 10k observations; full metrics in `benchmarks.json` (`browser10k`).
+- R2/R3 remain PASS from `571b9a4`; CSV-only source change does not invalidate DB/staging evidence.
+- Engineering status: **FINAL_QA_PASS**. Scientific/licensing production release remains blocked. No deploy/main merge/Product 004.

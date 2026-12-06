@@ -77,5 +77,115 @@
     "workerCancellation": "No isolated worker cancellation benchmark retained.",
     "indexedDB": "Functional browser coverage retained; no repeated timing benchmark retained.",
     "backupRestore": "Functional browser coverage retained; no repeated timing benchmark retained."
+  },
+  "browser10k": {
+    "metrics": {
+      "datasetImportSaveMs": 1888.921,
+      "coldTrainingMs": 536.577,
+      "warmTrainingMs": {
+        "n": 4,
+        "medianMs": 481.845,
+        "p95Ms": 504.024,
+        "runs": [
+          504.024,
+          481.845,
+          424.172,
+          444.431
+        ]
+      },
+      "cancelLatencyMs": {
+        "n": 3,
+        "medianMs": 154.777,
+        "p95Ms": 247.524,
+        "runs": [
+          247.524,
+          154.777,
+          135.191
+        ]
+      }
+    },
+    "errors": [],
+    "sampleSizes": {
+      "cancel": 3
+    },
+    "indexedDB": {
+      "appReads": {
+        "n": 5,
+        "medianMs": 111,
+        "p95Ms": 129.8,
+        "runs": [
+          87,
+          72.6,
+          129.8,
+          123.5,
+          111
+        ]
+      },
+      "predictionHistoryQuery": {
+        "n": 5,
+        "medianMs": 0.7,
+        "p95Ms": 1,
+        "runs": [
+          1,
+          0.7,
+          0.5,
+          1,
+          0.6
+        ]
+      },
+      "modelArtifactStorageRetrieval": {
+        "n": 5,
+        "medianMs": 1.1,
+        "p95Ms": 1.2,
+        "runs": [
+          1.2,
+          0.8,
+          1.1,
+          1.1,
+          0.8
+        ]
+      },
+      "backupSerialization": {
+        "n": 5,
+        "medianMs": 101,
+        "p95Ms": 116.7,
+        "runs": [
+          89.5,
+          89,
+          101,
+          116.7,
+          108
+        ]
+      },
+      "scratch1000Writes": {
+        "n": 5,
+        "medianMs": 36.4,
+        "p95Ms": 54.2,
+        "runs": [
+          54.2,
+          43.3,
+          25,
+          33.6,
+          36.4
+        ]
+      },
+      "restoreTransaction": {
+        "n": 5,
+        "medianMs": 40.6,
+        "p95Ms": 75.5,
+        "runs": [
+          75.5,
+          37.4,
+          40.6,
+          47.2,
+          33.4
+        ]
+      }
+    },
+    "revision": "796f2f9",
+    "environment": {
+      "cpu": "Instabox muse-2 4 vCPU",
+      "memoryMiB": 8192
+    }
   }
 }
