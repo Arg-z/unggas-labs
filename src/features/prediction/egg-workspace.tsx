@@ -8,6 +8,7 @@ import { Badge, Button, Card, Field, Input, PageHeader, Select } from "@/compone
 import { eggCount, eggMass, henDayRate, henHousedRate } from "@/lib/prediction/derived";
 import { forecastSeries, parseForecastSeries, type ForecastResult } from "@/lib/prediction/forecast";
 import { ForecastChart } from "./charts";
+import { escapeCsvCell } from "@/lib/csv-safety";
 
 type Denominator = "hen_day" | "hen_housed";
 type ForecastKind = "rate" | "count";
@@ -61,7 +62,7 @@ export function EggWorkspace({ locale }: { locale: Locale }) {
     if (!forecast) return;
     const header = kind === "rate" ? `day,forecast,lower,upper,${rateUnit}` : "day,forecast,lower,upper";
     const factor = kind === "rate" && rateUnit === "percent" ? 100 : 1;
-    const rows = forecast.points.map((point) => [point.day, (point.value * factor).toFixed(6), point.lower === null ? "" : (point.lower * factor).toFixed(6), point.upper === null ? "" : (point.upper * factor).toFixed(6)].join(","));
+    const rows = forecast.points.map((point) => [point.day, (point.value * factor).toFixed(6), point.lower === null ? "" : (point.lower * factor).toFixed(6), point.upper === null ? "" : (point.upper * factor).toFixed(6)].map((value) => escapeCsvCell(value)).join(","));
     const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = `egg-forecast-${kind}.csv`; anchor.click(); URL.revokeObjectURL(url);

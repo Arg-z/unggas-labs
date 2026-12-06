@@ -1,5 +1,6 @@
 "use client";
 
+import { escapeCsvCell } from "@/lib/csv-safety";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Trash2, Upload } from "lucide-react";
 import type { Ingredient, IngredientCategory, NutrientId } from "@/lib/nutrition/types";
@@ -38,11 +39,6 @@ function withScientificMetadata(ingredient: Ingredient): Ingredient {
       nutrientBasesV2: { ...CANONICAL_BASES, ...ingredient.scientific?.nutrientBasesV2 },
     },
   };
-}
-
-function csvEscape(value: string | number): string {
-  const text = String(value);
-  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 }
 
 export function IngredientManager({ locale }: { locale: Locale }) {
@@ -127,7 +123,7 @@ export function IngredientManager({ locale }: { locale: Locale }) {
       ingredient.sourceRef, ingredient.dataQuality, ingredient.verificationStatus,
     ]);
     const header = ["id", "name_en", "name_id", "category", "price_per_kg", ...CORE, "source", "data_quality", "verification"];
-    const csv = [header, ...rows].map((row) => row.map(csvEscape).join(",")).join("\r\n");
+    const csv = [header, ...rows].map((row) => row.map((value) => escapeCsvCell(value, true)).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");

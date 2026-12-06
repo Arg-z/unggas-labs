@@ -1,12 +1,7 @@
+import { escapeCsvCell } from "@/lib/csv-safety";
 import { NUTRIENT_BY_ID } from "@/lib/nutrition/nutrients";
 import { canonicalToDisplay } from "@/lib/nutrition/conversions";
 import type { SolveResult } from "@/lib/nutrition/types";
-
-function csvCell(value: string | number): string {
-  const text = String(value);
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
 
 export function resultToJson(result: SolveResult): string {
   return JSON.stringify(result, null, 2);
@@ -60,7 +55,7 @@ export function resultToCsv(result: SolveResult): string {
     ["Scientific limitations", "Solved output is not a production release. Verify definitions, licenses and analyses."],
     ["Disclaimer", "Calculated result. Verify ingredient analyses and constraints with a qualified poultry nutritionist before use."],
   );
-  return lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
+  return lines.map((line) => line.map((value) => escapeCsvCell(value, true)).join(",")).join("\r\n");
 }
 
 export function downloadText(filename: string, content: string, mime: string): void {

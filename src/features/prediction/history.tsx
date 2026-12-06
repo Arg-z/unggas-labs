@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/dialog";
 import { deletePrediction, getModelArtifact, initPredictionStorage, listPredictionHistory, savePredictionHistory, type PredictionHistoryRecord } from "@/lib/prediction/db";
 import { predictFromArtifact } from "@/lib/prediction/engine";
 import { TARGETS, TARGET_IDS, type TargetId } from "@/lib/prediction/targets";
+import { escapeCsvCell } from "@/lib/csv-safety";
 
 export function PredictionHistory({ locale }: { locale: Locale }) {
   const [records, setRecords] = useState<PredictionHistoryRecord[]>([]);
@@ -46,8 +47,7 @@ export function PredictionHistory({ locale }: { locale: Locale }) {
   }
 
   function exportCsv() {
-    const escape = (value: unknown) => { const text = value === null || value === undefined ? "" : String(value); return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text; };
-    const rows = filtered.map((record) => [record.createdAt, record.modelId, record.modelVersion, record.datasetId, record.datasetVersion, record.targetId, record.value, record.interval?.[0] ?? "", record.interval?.[1] ?? "", record.extrapolation, JSON.stringify(record.input)].map(escape).join(","));
+    const rows = filtered.map((record) => [record.createdAt, record.modelId, record.modelVersion, record.datasetId, record.datasetVersion, record.targetId, record.value, record.interval?.[0] ?? "", record.interval?.[1] ?? "", record.extrapolation, JSON.stringify(record.input)].map((value) => escapeCsvCell(value)).join(","));
     const blob = new Blob([["createdAt,modelId,modelVersion,datasetId,datasetVersion,targetId,value,lower,upper,extrapolation,input", ...rows].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "prediction-history.csv"; anchor.click(); URL.revokeObjectURL(url);
   }

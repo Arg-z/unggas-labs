@@ -1,5 +1,6 @@
 import { parseCsv } from "@/lib/nutrition/csv";
 import { predictFromArtifact } from "./engine";
+import { escapeCsvCell } from "@/lib/csv-safety";
 import type { FeatureDefinition, ModelArtifact } from "./schema";
 
 export const MAX_BATCH_ROWS = 500;
@@ -98,13 +99,9 @@ export function predictBatch(text: string, features: FeatureDefinition[], artifa
 }
 
 export function batchRowsToCsv(rows: BatchPredictionRow[], features: FeatureDefinition[], unit: string): string {
-  const escape = (value: unknown) => {
-    const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-  };
   const header = ["row", ...features.map((feature) => feature.id), `prediction_${unit}`, "interval_lower", "interval_upper", "extrapolation"];
-  const lines = rows.map((row) => [row.index, ...features.map((feature) => row.input[feature.id] ?? ""), row.value, row.lower, row.upper, row.extrapolation].map(escape).join(","));
-  return [header.map(escape).join(","), ...lines].join("\n");
+  const lines = rows.map((row) => [row.index, ...features.map((feature) => row.input[feature.id] ?? ""), row.value, row.lower, row.upper, row.extrapolation].map((value) => escapeCsvCell(value)).join(","));
+  return [header.map((value) => escapeCsvCell(value)).join(","), ...lines].join("\n");
 }
 
 export function batchTemplate(features: FeatureDefinition[]): string {
