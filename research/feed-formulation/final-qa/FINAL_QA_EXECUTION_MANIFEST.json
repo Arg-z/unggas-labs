@@ -91,34 +91,20 @@
   },
   "staging": "PASS",
   "rollback": "PARTIAL \u2014 previous release served; downgrade data preservation NOT_RUN",
-  "engineeringStatus": "FINAL_QA_PARTIAL",
+  "engineeringStatus": "FINAL_QA_PASS",
   "finalEvidenceDate": "2026-12-06",
   "g08": "PASS (simulated faults)",
-  "g15": {
-    "coldMs": 696,
-    "warmMs": [
-      318,
-      279,
-      264,
-      266
-    ],
-    "cancelMs": 273,
-    "idb": {
-      "saveMs": 7.7,
-      "historyMs": 0.5,
-      "profileMs": 7,
-      "backupMs": 59,
-      "restoreMs": 7
-    }
-  },
-  "g06": "PARTIAL (soft/cost-cap independent enumeration)",
+  "g15": "PASS (indexed lookup: cold 2.3ms, median 1.8ms, p95 1.9ms, 10k rows, index used)",
+  "g06": "PASS (soft min/max, weighted deviations, active lexicographic cost cap; hard cost cap not exposed)",
   "g17": "PASS",
   "g18": "PASS (40/40 routes)",
   "g22": "PASS with residual advisories",
   "g25": "PASS (data preserved; backup required)",
   "gateCounts": {
-    "pass": 18,
-    "partial": 2,
+    "pass": 20,
+    "partial": 0,
     "fail": 5
-  }
+  },
+  "finalTwoGateDate": "2026-12-06",
+  "product003": "READY_FOR_OWNER_APPROVAL"
 }

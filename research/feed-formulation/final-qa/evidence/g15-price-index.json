@@ -1,0 +1,11 @@
+{
+  "revision": "265b51e",
+  "version": 3,
+  "indexes": { "prices": ["date", "ingredientId"] },
+  "dataset": { "rows": 10000, "ingredients": 100, "dates": 100 },
+  "query": "IDBObjectStore.index('ingredientId').getAll('ing-7')",
+  "coldMs": 2.3,
+  "warm": { "repetitions": 30, "medianMs": 1.8, "p95Ms": 1.9, "avgMs": 1.817 },
+  "correctness": { "indexRows": 100, "expected": 100, "fullStoreRows": 10000, "dateIndexRows": 3, "dateMs": 0.2 },
+  "fullScanAvoided": true
+}

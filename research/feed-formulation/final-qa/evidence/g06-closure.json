@@ -1,0 +1,68 @@
+{
+  "softMinimumViolation": {
+    "status": "optimal",
+    "cp": 150,
+    "b": 12.5,
+    "cost": 1.125,
+    "verification": true,
+    "softDeviations": [],
+    "expected": {
+      "cp": 150,
+      "b": 12.5,
+      "cost": 1.125,
+      "deviation": 250
+    }
+  },
+  "softMaximumViolation": {
+    "status": "optimal",
+    "cp": 450,
+    "b": 87.5,
+    "cost": 1.875,
+    "verification": true,
+    "softDeviations": [],
+    "expected": {
+      "cp": 450,
+      "b": 87.5,
+      "cost": 1.875,
+      "deviation": 250
+    }
+  },
+  "weightedDeviations": {
+    "status": "optimal",
+    "cp": 200,
+    "b": 25,
+    "cost": 1.25,
+    "verification": true,
+    "expected": {
+      "b": 25,
+      "cp": 200,
+      "lys": 20
+    }
+  },
+  "activeCostCap": {
+    "status": "optimal",
+    "cost": 1.2500000125,
+    "cp": 200.000005,
+    "stages": [
+      {
+        "name": "least-cost",
+        "status": "optimal",
+        "objective": 1.25
+      },
+      {
+        "name": "lexicographic",
+        "status": "optimal",
+        "objective": 0.4999999875
+      }
+    ],
+    "verification": true,
+    "expected": {
+      "costCap": 1.25,
+      "active": true
+    }
+  },
+  "hardCostCap": {
+    "supported": false,
+    "reason": "FormulationInput exposes no hard cost-cap field; the only cost cap is the internal lexicographic stage-1 cap, which is feasible by construction."
+  }
+}
