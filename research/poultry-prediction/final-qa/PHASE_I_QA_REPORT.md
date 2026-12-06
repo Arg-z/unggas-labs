@@ -73,3 +73,12 @@ Python 3 / NumPy / SciPy references were compared against actual TypeScript appl
 `FINAL_QA_PARTIAL`. Do not claim `FINAL_QA_PASS`, engineering acceptance or production eligibility. Scientific release remains blocked by the missing licensed data, independent scientific validation and approvals.
 
 **Exact next executable actions:** (1) resolve the E8 interval defect; (2) run the complete Playwright inventory on Chromium/Firefox/WebKit at the resulting revision with one worker, zero retries, preserving logs/JSON/traces; (3) run Lighthouse, performance, security, staging and rollback checks; (4) reconcile the full acceptance register and issue Phase J.
+
+## Superseding evidence — 571b9a4
+
+- Full Playwright Chromium/Firefox/WebKit inventory: **276/276 PASS** (14.9 min, one worker, zero retries).
+- 18 px homepage overflow fixed at the header breakpoint; viewport suite 24/24 PASS.
+- E8 interval defect corrected in `models.ts`; independent NumPy/SciPy verification now **72/72 PASS** (interval difference <1e-3 from the 3-decimal t table).
+- Baseline leakage correction: baseline forecasts now use only the pre-holdout mean; focused test passes.
+- Model comparison ranking is blocked because artifact split membership cannot establish a common held-out set.
+- Still not executed: Lighthouse, performance benchmark suite, runtime security/advisory review, staging/rollback, full accessibility matrix, and Product 003 backup/restore browser evidence.

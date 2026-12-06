@@ -30,3 +30,12 @@ Received 18
 The failure reproduced identically in Chromium, Firefox and WebKit. This is a confirmed 18 px horizontal overflow on the product home page at 1024 px; it must be corrected before Phase I can pass. The focused Product 003 workflow run does not establish full-inventory acceptance.
 
 No production deploy, restart, `main` merge or Python backend was performed.
+
+## Correction rerun — 571b9a4
+
+Root cause: at the `lg` breakpoint the full navigation and right controls exceeded the 1024 px header container by 18 px. `src/components/site-header.tsx` now shows the full nav only at `xl` and the menu below it. No global overflow clipping was added.
+
+- Viewport spec, all three browsers: **24/24 PASS**.
+- Full Playwright inventory: **276/276 PASS**, one worker, zero retries, 14.9 min.
+- Log: `/data/home/p3-full-3browser-571b9a4.log`.
+- Product 003 focused: 12/12 PASS.

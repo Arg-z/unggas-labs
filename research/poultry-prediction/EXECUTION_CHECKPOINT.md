@@ -146,3 +146,11 @@ Evidence: `research/poultry-prediction/final-qa/`.
 - Full log on VM: `/data/home/p3-full-3browser.log`; focused log: `/data/home/p3-final-qa-3browser.log`.
 - **Blockers:** fix the 18 px home overflow and rerun the full inventory. Lighthouse, performance, security, staging and rollback remain outstanding.
 - Status remains `FINAL_QA_PARTIAL`; no deploy/restart/main merge.
+
+## Final QA update — `571b9a4`
+
+- Fixed 18 px homepage overflow by moving full nav to `xl`; no overflow clipping. Viewport suite 24/24 PASS.
+- Full Playwright inventory: **276/276 PASS**, 14.9 min, one worker, zero retries. Log on VM: `/data/home/p3-full-3browser-571b9a4.log`.
+- E8 corrected; independent numerical verification **72/72 PASS**.
+- Baseline leakage corrected; model ranking blocked as incomparable.
+- Remaining mandatory Phase I: Lighthouse, performance benchmarks, runtime security/advisory review, staging/rollback, full accessibility matrix, Product 003 backup/restore browser evidence; then Phase J.
