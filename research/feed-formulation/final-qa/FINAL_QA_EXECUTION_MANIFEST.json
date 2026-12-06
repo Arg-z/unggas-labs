@@ -2,18 +2,94 @@
   "date": "2026-12-06",
   "initialRevision": "bfb11cf",
   "branch": "mission-002d-backup-d3",
-  "environment": { "cpu": 2, "ramGiB": 1.9, "instabox": "OFFLINE", "productionSameHost": true },
+  "environment": {
+    "cpu": 2,
+    "ramGiB": 1.9,
+    "instabox": "OFFLINE",
+    "productionSameHost": true
+  },
   "commands": [
-    { "command": "pnpm typecheck", "result": "PASS", "exit": 0 },
-    { "command": "pnpm lint", "result": "PASS", "exit": 0 },
-    { "command": "pnpm test", "result": "203/203 PASS (22 files)", "exit": 0 },
-    { "command": "NEXT_DIST_DIR=.next-prod pnpm build", "result": "PASS", "exit": 0 },
-    { "command": "playwright test e2e/backup-integrity.spec.ts --project=chromium", "result": "20/20 PASS", "exit": 0 },
-    { "command": "playwright test e2e/product002-smoke.spec.ts e2e/product002-viewports.spec.ts --project=chromium", "result": "11/11 PASS", "exit": 0 },
-    { "command": "playwright test e2e/product002-smoke.spec.ts --project=firefox", "result": "3/3 PASS", "exit": 0 },
-    { "command": "playwright test e2e/product002-smoke.spec.ts --project=webkit", "result": "3/3 PASS", "exit": 0 },
-    { "command": "pnpm audit --json", "result": "3 advisories: 1 low, 2 moderate, 0 high/critical", "exit": 0 }
+    {
+      "command": "pnpm typecheck",
+      "result": "PASS",
+      "exit": 0
+    },
+    {
+      "command": "pnpm lint",
+      "result": "PASS",
+      "exit": 0
+    },
+    {
+      "command": "pnpm test",
+      "result": "203/203 PASS (22 files)",
+      "exit": 0
+    },
+    {
+      "command": "NEXT_DIST_DIR=.next-prod pnpm build",
+      "result": "PASS",
+      "exit": 0
+    },
+    {
+      "command": "playwright test e2e/backup-integrity.spec.ts --project=chromium",
+      "result": "20/20 PASS",
+      "exit": 0
+    },
+    {
+      "command": "playwright test e2e/product002-smoke.spec.ts e2e/product002-viewports.spec.ts --project=chromium",
+      "result": "11/11 PASS",
+      "exit": 0
+    },
+    {
+      "command": "playwright test e2e/product002-smoke.spec.ts --project=firefox",
+      "result": "3/3 PASS",
+      "exit": 0
+    },
+    {
+      "command": "playwright test e2e/product002-smoke.spec.ts --project=webkit",
+      "result": "3/3 PASS",
+      "exit": 0
+    },
+    {
+      "command": "pnpm audit --json",
+      "result": "3 advisories: 1 low, 2 moderate, 0 high/critical",
+      "exit": 0
+    }
   ],
-  "notRun": ["full Playwright inventory 3 browsers", "Lighthouse", "formal benchmarks", "real-device tests", "rollback rehearsal"],
-  "logs": "/var/tmp/ul-fq-*.log"
+  "notRun": [
+    "full Playwright inventory 3 browsers",
+    "Lighthouse",
+    "formal benchmarks",
+    "real-device tests",
+    "rollback rehearsal"
+  ],
+  "logs": "/var/tmp/ul-fq-*.log",
+  "finalRevision": "f6dba54",
+  "finalDate": "2026-12-06",
+  "targeted": "30/30 PASS",
+  "fullInventory": {
+    "chromium": "86/86",
+    "firefox": "86/86",
+    "webkit": "86/86",
+    "total": "258/258"
+  },
+  "unit": "204/204 (23 files)",
+  "typecheck": "PASS",
+  "lint": "PASS",
+  "lighthouse": {
+    "mobile": {
+      "performance": 83,
+      "accessibility": 96,
+      "bestPractices": 96,
+      "seo": 100
+    },
+    "desktop": {
+      "performance": 96,
+      "accessibility": 96,
+      "bestPractices": 96,
+      "seo": 100
+    }
+  },
+  "staging": "PASS",
+  "rollback": "PARTIAL \u2014 previous release served; downgrade data preservation NOT_RUN",
+  "engineeringStatus": "FINAL_QA_PARTIAL"
 }
