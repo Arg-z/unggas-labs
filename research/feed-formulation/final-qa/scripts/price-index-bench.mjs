@@ -1,0 +1,34 @@
+import { chromium } from "@playwright/test";
+import { writeFileSync } from "node:fs";
+const base = process.env.BASE_URL ?? "http://127.0.0.1:3101";
+const b = await chromium.launch();
+const p = await b.newPage();
+await p.goto(base + "/feed-formulation/workspace", { waitUntil: "networkidle" });
+await p.getByRole("checkbox", { name: /^Use / }).first().waitFor();
+await p.waitForFunction(async () => (await indexedDB.databases()).find((d) => d.name === "unggaslabs-feed")?.version >= 3, null, { timeout: 30000 });
+const result = await p.evaluate(async () => {
+  const db = await new Promise((res, rej) => { const q = indexedDB.open("unggaslabs-feed", 3); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const stores = [...db.objectStoreNames];
+  const indexes = {};
+  for (const s of stores) indexes[s] = [...db.transaction(s, "readonly").objectStore(s).indexNames];
+  if (!indexes.prices?.includes("ingredientId") || !indexes.prices?.includes("date")) return { error: "required prices indexes missing", version: db.version, stores, indexes };
+  const now = new Date().toISOString();
+  const rows = [];
+  for (let i = 0; i < 100; i++) for (let d = 0; d < 100; d++) rows.push({ id: `bench-${i}-${d}`, ingredientId: `ing-${i}`, price: 1000 + i + d, currency: "IDR", unit: "kg", date: new Date(Date.now() - d * 86400000).toISOString(), source: "bench" });
+  await new Promise((res, rej) => { const tx = db.transaction("prices", "readwrite"); const st = tx.objectStore("prices"); st.clear(); rows.forEach(r => st.put(r)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+  const lookup = (id) => new Promise((res, rej) => { const r = db.transaction("prices", "readonly").objectStore("prices").index("ingredientId").getAll(id); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const dateLookup = (date) => new Promise((res, rej) => { const r = db.transaction("prices", "readonly").objectStore("prices").index("date").getAll(date); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const t0 = performance.now(); const coldRows = await lookup("ing-7"); const coldMs = performance.now() - t0;
+  const times = [];
+  for (let i = 0; i < 30; i++) { const t = performance.now(); await lookup("ing-7"); times.push(performance.now() - t); }
+  const dt = performance.now(); const dateRows = await dateLookup(rows[0].date); const dateMs = performance.now() - dt;
+  const full = await new Promise((res, rej) => { const r = db.transaction("prices", "readonly").objectStore("prices").getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const sorted = [...times].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+  const avg = times.reduce((a, b) => a + b, 0) / times.length;
+  db.close();
+  return { revision: "265b51e", version: 3, stores, indexes, dataset: { rows: rows.length, ingredients: 100, dates: 100 }, query: "IDBObjectStore.index('ingredientId').getAll('ing-7')", coldMs, warm: { repetitions: 30, medianMs: median, p95Ms: p95, avgMs: avg }, correctness: { indexRows: coldRows.length, expected: 100, fullStoreRows: full.length, dateIndexRows: dateRows.length, dateMs }, fullScanAvoided: coldRows.length === 100 && full.length === 10000 };
+});
+writeFileSync("/var/tmp/g15-price-index.json", JSON.stringify(result, null, 2));
+console.log(JSON.stringify(result)); await b.close();
