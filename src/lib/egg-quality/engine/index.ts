@@ -93,8 +93,7 @@ export interface SkippedFormula {
 }
 
 export type InterpretationResult =
-  | InterpretationOutcome<UsdaHaughInterpretation>
-  | InterpretationOutcome<UsdaWeightClassInterpretation>;
+  InterpretationOutcome<UsdaHaughInterpretation> | InterpretationOutcome<UsdaWeightClassInterpretation>;
 
 export interface ComputeDerivedResult {
   /** Persistable rows in registry order (ok, estimate, missing-input, domain-error). */
@@ -182,7 +181,12 @@ export function toDerivedValue(result: FormulaResult, context: DerivedValueConte
     computedAt: context.computedAt,
   };
   if (result.status === "ok" || result.status === "estimate") {
-    return derivedValueSchema.parse({ ...base, value: result.value, status: result.status, missingInputs: [] });
+    return derivedValueSchema.parse({
+      ...base,
+      value: result.value,
+      status: result.status,
+      missingInputs: [],
+    });
   }
   if (result.status === "missing-input") {
     return derivedValueSchema.parse({
@@ -206,7 +210,21 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
     electOutsideScope: input.electOutsideScope ?? false,
   };
   const values = canonicalValues(input.measurements);
-  const recorded = (key: MeasurementFieldKey): boolean => values[key] !== undefined;
+  /**
+   * Whether the observation carries usable input for a field.
+   *
+   * `canonicalValues` deliberately omits multi-reading fields (their scalar form
+   * is a computed mean, not a stored reading), so those entries are inspected
+   * directly. Reading only `values` made EQ-F-020 look "not attempted" even when
+   * the thickness sites were recorded, and the mean shell thickness then never
+   * reached the batch result.
+   */
+  const recorded = (key: MeasurementFieldKey): boolean => {
+    if (values[key] !== undefined) return true;
+    const entry = input.measurements[key];
+    if (!entry) return false;
+    return entry.readings.some((reading) => Number.isFinite(reading.value));
+  };
   const value = (key: MeasurementFieldKey): number | null => values[key] ?? null;
   const thicknessReadings = (input.measurements.shellThickness?.readings ?? []).map((reading) => ({
     location: reading.location,
@@ -251,7 +269,10 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
   collect(sphericity({ dgMm, eggLengthMm: lengthWidth.eggLengthMm }, context), hasLengthOrWidth);
 
   collect(
-    densityFromMeasuredVolume({ eggWeightG: value("eggWeight"), measuredVolumeCm3: value("eggVolume") }, context),
+    densityFromMeasuredVolume(
+      { eggWeightG: value("eggWeight"), measuredVolumeCm3: value("eggVolume") },
+      context,
+    ),
     recorded("eggWeight") || recorded("eggVolume"),
   );
 
@@ -280,15 +301,18 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
     albumenHeightReadingsMm: heightReadings,
     albumenHeightPoints: input.albumenHeightPoints ?? null,
   };
-  const hasAlbumenHeight =
-    recorded("albumenHeight") || heightReadings.some((reading) => reading !== null);
+  const hasAlbumenHeight = recorded("albumenHeight") || heightReadings.some((reading) => reading !== null);
 
   const haughResult = haughUnit({ ...albumenHeightInput, eggWeightG: value("eggWeight") }, context);
   collect(haughResult, hasAlbumenHeight);
 
   collect(
     albumenIndex(
-      { ...albumenHeightInput, albumenLengthMm: value("albumenLength"), albumenWidthMm: value("albumenWidth") },
+      {
+        ...albumenHeightInput,
+        albumenLengthMm: value("albumenLength"),
+        albumenWidthMm: value("albumenWidth"),
+      },
       context,
     ),
     hasAlbumenHeight || recorded("albumenLength") || recorded("albumenWidth"),
@@ -316,7 +340,11 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
 
   collect(
     albumenWeightByDifference(
-      { eggWeightG: value("eggWeight"), yolkWeightG: value("yolkWeight"), shellWeightG: value("shellWeight") },
+      {
+        eggWeightG: value("eggWeight"),
+        yolkWeightG: value("yolkWeight"),
+        shellWeightG: value("shellWeight"),
+      },
       context,
     ),
     recorded("shellWeight"),
@@ -334,7 +362,10 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
   const swusaArea = surfaceAreaFormulaId === "EQ-F-008" ? esaCm2 : geometricSurfaceCm2;
   collect(
     shellWeightPerSurfaceArea(
-      { shellWeightG: value("shellWeight"), surfaceArea: { valueCm2: swusaArea, formulaId: surfaceAreaFormulaId } },
+      {
+        shellWeightG: value("shellWeight"),
+        surfaceArea: { valueCm2: swusaArea, formulaId: surfaceAreaFormulaId },
+      },
       context,
     ),
     recorded("shellWeight"),

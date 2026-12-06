@@ -177,10 +177,12 @@ export const STATISTIC_DEFINITIONS: readonly StatisticDefinition[] = [
   {
     id: "range",
     label: "Range",
-    definition: "max - min.",
-    unitRule: "Same unit as the input.",
+    definition:
+      "The range is the difference between the largest and the smallest valid observation: range = max - min. With a single observation max and min are that same value, so the range is 0 rather than undefined.",
+    unitRule: "Same unit as the input; no conversion is applied.",
     minimumN: 1,
-    undefinedWhen: "n = 0.",
+    undefinedWhen:
+      "n = 0, because there is no extreme to subtract; with n = 1 the range is 0 by construction.",
     convention: null,
   },
   {
@@ -1076,7 +1078,7 @@ function summariseGroup(
   if (clusterCount > 0) {
     pseudoreplicationWarning =
       policy === "include-with-warning"
-        ? `${clusterCount} egg(s) in this group are not independent experimental units (experimental unit: ${experimentalUnit}). They are included in the numbers above, so these are descriptive statistics of eggs, not of independent replicates; no inferential claim may be made from them.`
+        ? `${clusterCount} egg(s) in this group are not independent experimental units (experimental unit: ${experimentalUnit}). They are included in the numbers above, but they are not independent replicates: these are descriptive statistics of eggs, and no inferential claim may be made from them.`
         : `${clusterCount} egg(s) in this group are not independent experimental units (experimental unit: ${experimentalUnit}) and are excluded from the numbers above. Only eggs that are independent units are counted.`;
   }
 

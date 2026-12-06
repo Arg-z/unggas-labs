@@ -24,6 +24,15 @@ import {
 } from "./schema";
 import { contentFingerprint } from "./hash";
 import {
+  planImport,
+  type ImportPlan,
+  type ImportRejectionCode,
+  type ImportRowIssue,
+  type ImportRowInput,
+  type ImportRowPolicy,
+} from "./import-store";
+import type { PlausibilityBounds } from "./validation";
+import {
   buildBackupBundle,
   parseBackupBundle,
   type EggQualityBackupBundle,
@@ -126,7 +135,11 @@ export const EGG_QUALITY_STORE_SPECS: readonly EggQualityStoreSpec[] = [
       { name: "projectId", keyPath: "projectId", unique: false },
       { name: "observationId", keyPath: "observationId", unique: false },
       { name: "formulaId", keyPath: "formulaId", unique: false },
-      { name: "observationFormulaVersion", keyPath: ["observationId", "formulaId", "formulaVersion"], unique: true },
+      {
+        name: "observationFormulaVersion",
+        keyPath: ["observationId", "formulaId", "formulaVersion"],
+        unique: true,
+      },
     ],
   },
   {
@@ -173,7 +186,11 @@ export function isIsolatedSchema(storeNames: readonly string[]): boolean {
 
 export interface SchemaStoreHandle {
   hasIndex(name: string): boolean;
-  createIndex(name: string, keyPath: string | readonly string[], options?: { readonly unique: boolean }): void;
+  createIndex(
+    name: string,
+    keyPath: string | readonly string[],
+    options?: { readonly unique: boolean },
+  ): void;
 }
 
 export interface SchemaUpgradeTarget {
@@ -190,7 +207,9 @@ export interface SchemaUpgradeTarget {
  */
 export function applySchemaUpgrade(target: SchemaUpgradeTarget, oldVersion: number): void {
   if (!Number.isInteger(oldVersion) || oldVersion < 0) {
-    throw new Error(`Egg-quality schema upgrade needs a non-negative integer previous version, got ${oldVersion}.`);
+    throw new Error(
+      `Egg-quality schema upgrade needs a non-negative integer previous version, got ${oldVersion}.`,
+    );
   }
   if (oldVersion > EGG_QUALITY_DB_VERSION) {
     throw new Error(
@@ -203,7 +222,9 @@ export function applySchemaUpgrade(target: SchemaUpgradeTarget, oldVersion: numb
 
 function applyVersionOne(target: SchemaUpgradeTarget): void {
   for (const spec of EGG_QUALITY_STORE_SPECS) {
-    const store = target.hasStore(spec.name) ? target.openStore(spec.name) : target.createStore(spec.name, spec.keyPath);
+    const store = target.hasStore(spec.name)
+      ? target.openStore(spec.name)
+      : target.createStore(spec.name, spec.keyPath);
     for (const index of spec.indexes) {
       if (store.hasIndex(index.name)) continue;
       store.createIndex(index.name, index.keyPath, { unique: index.unique });
@@ -241,7 +262,11 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onblocked = () => {
       dbPromise = null;
-      reject(new Error("Egg-quality storage upgrade is blocked by another open tab. Close the other tabs and retry."));
+      reject(
+        new Error(
+          "Egg-quality storage upgrade is blocked by another open tab. Close the other tabs and retry.",
+        ),
+      );
     };
     request.onupgradeneeded = (event) => {
       const transaction = request.transaction;
@@ -317,21 +342,66 @@ export function cascadePhases(scope: CascadeScope): readonly CascadePhase[] {
   switch (scope) {
     case "project":
       return [
-        { action: "delete", store: "derivedValues", lookup: "projectId", description: "Derived values of the project." },
-        { action: "delete", store: "observations", lookup: "projectId", description: "Observations of the project." },
-        { action: "delete", store: "samples", lookup: "projectId", description: "Egg samples of the project." },
-        { action: "delete", store: "datasetVersions", lookup: "projectId", description: "Dataset versions of the project." },
-        { action: "delete", store: "imports", lookup: "projectId", description: "Import records of the project." },
-        { action: "delete", store: "exports", lookup: "projectId", description: "Export records of the project." },
-        { action: "delete", store: "treatments", lookup: "projectId", description: "Treatments of the project." },
+        {
+          action: "delete",
+          store: "derivedValues",
+          lookup: "projectId",
+          description: "Derived values of the project.",
+        },
+        {
+          action: "delete",
+          store: "observations",
+          lookup: "projectId",
+          description: "Observations of the project.",
+        },
+        {
+          action: "delete",
+          store: "samples",
+          lookup: "projectId",
+          description: "Egg samples of the project.",
+        },
+        {
+          action: "delete",
+          store: "datasetVersions",
+          lookup: "projectId",
+          description: "Dataset versions of the project.",
+        },
+        {
+          action: "delete",
+          store: "imports",
+          lookup: "projectId",
+          description: "Import records of the project.",
+        },
+        {
+          action: "delete",
+          store: "exports",
+          lookup: "projectId",
+          description: "Export records of the project.",
+        },
+        {
+          action: "delete",
+          store: "treatments",
+          lookup: "projectId",
+          description: "Treatments of the project.",
+        },
         { action: "delete", store: "flocks", lookup: "projectId", description: "Flocks of the project." },
         { action: "delete", store: "projects", lookup: "id", description: "The project itself." },
       ];
     case "flock":
       return [
         { action: "read", store: "samples", lookup: "flockId", description: "Samples of the flock." },
-        { action: "read", store: "observations", lookup: "sampleId", description: "Observations of those samples." },
-        { action: "delete", store: "derivedValues", lookup: "observationId", description: "Derived values of those observations." },
+        {
+          action: "read",
+          store: "observations",
+          lookup: "sampleId",
+          description: "Observations of those samples.",
+        },
+        {
+          action: "delete",
+          store: "derivedValues",
+          lookup: "observationId",
+          description: "Derived values of those observations.",
+        },
         { action: "delete", store: "observations", lookup: "id", description: "Those observations." },
         { action: "delete", store: "samples", lookup: "id", description: "Those samples." },
         { action: "delete", store: "flocks", lookup: "id", description: "The flock itself." },
@@ -339,16 +409,36 @@ export function cascadePhases(scope: CascadeScope): readonly CascadePhase[] {
     case "treatment":
       return [
         { action: "read", store: "samples", lookup: "treatmentId", description: "Samples of the treatment." },
-        { action: "read", store: "observations", lookup: "sampleId", description: "Observations of those samples." },
-        { action: "delete", store: "derivedValues", lookup: "observationId", description: "Derived values of those observations." },
+        {
+          action: "read",
+          store: "observations",
+          lookup: "sampleId",
+          description: "Observations of those samples.",
+        },
+        {
+          action: "delete",
+          store: "derivedValues",
+          lookup: "observationId",
+          description: "Derived values of those observations.",
+        },
         { action: "delete", store: "observations", lookup: "id", description: "Those observations." },
         { action: "delete", store: "samples", lookup: "id", description: "Those samples." },
         { action: "delete", store: "treatments", lookup: "id", description: "The treatment itself." },
       ];
     case "sample":
       return [
-        { action: "read", store: "observations", lookup: "sampleId", description: "Observations of the sample." },
-        { action: "delete", store: "derivedValues", lookup: "observationId", description: "Derived values of those observations." },
+        {
+          action: "read",
+          store: "observations",
+          lookup: "sampleId",
+          description: "Observations of the sample.",
+        },
+        {
+          action: "delete",
+          store: "derivedValues",
+          lookup: "observationId",
+          description: "Derived values of those observations.",
+        },
         { action: "delete", store: "observations", lookup: "id", description: "Those observations." },
         { action: "delete", store: "samples", lookup: "id", description: "The sample itself." },
       ];
@@ -499,7 +589,8 @@ export async function destroyEggQualityStorage(): Promise<void> {
     const request = indexedDB.deleteDatabase(EGG_QUALITY_DB_NAME);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error ?? new Error("Egg-quality storage could not be deleted."));
-    request.onblocked = () => reject(new Error("Egg-quality storage deletion is blocked by another open tab."));
+    request.onblocked = () =>
+      reject(new Error("Egg-quality storage deletion is blocked by another open tab."));
   });
 }
 
@@ -516,7 +607,9 @@ async function readByIndex<T>(store: EggQualityStoreName, index: string, key: st
 
 async function readById<T>(store: EggQualityStoreName, id: string): Promise<T | null> {
   const db = await openDb();
-  const row = await requestToPromise(db.transaction(store, "readonly").objectStore(store).get(id) as IDBRequest<T | undefined>);
+  const row = await requestToPromise(
+    db.transaction(store, "readonly").objectStore(store).get(id) as IDBRequest<T | undefined>,
+  );
   return row ?? null;
 }
 
@@ -556,7 +649,10 @@ export async function saveFlock(flock: Flock): Promise<Flock> {
     const project = await requestToPromise(transaction.objectStore("projects").get(parsed.projectId));
     if (!project) throw new Error(`Flock references unknown project ${parsed.projectId}.`);
     const duplicate = await requestToPromise(
-      transaction.objectStore("flocks").index("projectLabel").get([parsed.projectId, parsed.label]) as IDBRequest<Flock | undefined>,
+      transaction
+        .objectStore("flocks")
+        .index("projectLabel")
+        .get([parsed.projectId, parsed.label]) as IDBRequest<Flock | undefined>,
     );
     if (duplicate && duplicate.id !== parsed.id) {
       throw new Error(`Flock label "${parsed.label}" is already used in this project.`);
@@ -583,7 +679,10 @@ export async function saveTreatment(treatment: Treatment): Promise<Treatment> {
     const project = await requestToPromise(transaction.objectStore("projects").get(parsed.projectId));
     if (!project) throw new Error(`Treatment references unknown project ${parsed.projectId}.`);
     const duplicate = await requestToPromise(
-      transaction.objectStore("treatments").index("projectLabel").get([parsed.projectId, parsed.label]) as IDBRequest<Treatment | undefined>,
+      transaction
+        .objectStore("treatments")
+        .index("projectLabel")
+        .get([parsed.projectId, parsed.label]) as IDBRequest<Treatment | undefined>,
     );
     if (duplicate && duplicate.id !== parsed.id) {
       throw new Error(`Treatment label "${parsed.label}" is already used in this project.`);
@@ -619,19 +718,22 @@ export async function saveSample(sample: EggSample): Promise<EggSample> {
         transaction.objectStore("flocks").get(parsed.flockId) as IDBRequest<Flock | undefined>,
       );
       if (!flock) throw new Error(`Sample references unknown flock ${parsed.flockId}.`);
-      if (flock.projectId !== parsed.projectId) throw new Error(`Sample references a flock of another project.`);
+      if (flock.projectId !== parsed.projectId)
+        throw new Error(`Sample references a flock of another project.`);
     }
     if (parsed.treatmentId !== null) {
       const treatment = await requestToPromise(
         transaction.objectStore("treatments").get(parsed.treatmentId) as IDBRequest<Treatment | undefined>,
       );
       if (!treatment) throw new Error(`Sample references unknown treatment ${parsed.treatmentId}.`);
-      if (treatment.projectId !== parsed.projectId) throw new Error(`Sample references a treatment of another project.`);
+      if (treatment.projectId !== parsed.projectId)
+        throw new Error(`Sample references a treatment of another project.`);
     }
     const duplicate = await requestToPromise(
-      transaction.objectStore("samples").index("projectSampleLabel").get([parsed.projectId, parsed.sampleLabel]) as IDBRequest<
-        EggSample | undefined
-      >,
+      transaction
+        .objectStore("samples")
+        .index("projectSampleLabel")
+        .get([parsed.projectId, parsed.sampleLabel]) as IDBRequest<EggSample | undefined>,
     );
     if (duplicate && duplicate.id !== parsed.id) {
       throw new Error(`Sample label "${parsed.sampleLabel}" is already used in this project.`);
@@ -667,7 +769,8 @@ export async function saveObservation(observation: Observation): Promise<Observa
       transaction.objectStore("samples").get(parsed.sampleId) as IDBRequest<EggSample | undefined>,
     );
     if (!sample) throw new Error(`Observation references unknown sample ${parsed.sampleId}.`);
-    if (sample.projectId !== parsed.projectId) throw new Error("Observation and sample belong to different projects.");
+    if (sample.projectId !== parsed.projectId)
+      throw new Error("Observation and sample belong to different projects.");
     transaction.objectStore("observations").put(parsed);
     await done;
   } catch (error) {
@@ -728,7 +831,9 @@ export async function writeDerivedValues(
     );
     if (!observation) throw new Error(`Unknown observation ${observationId}.`);
     const existing = await requestToPromise(
-      transaction.objectStore("derivedValues").index("observationId").getAll(observationId) as IDBRequest<DerivedValue[]>,
+      transaction.objectStore("derivedValues").index("observationId").getAll(observationId) as IDBRequest<
+        DerivedValue[]
+      >,
     );
     const plan = planDerivedValueWrites(existing, parsed);
     const store = transaction.objectStore("derivedValues");
@@ -756,7 +861,8 @@ export async function saveDatasetVersion(record: DatasetVersion): Promise<Datase
     const existing = await requestToPromise(
       transaction.objectStore("datasetVersions").get(parsed.id) as IDBRequest<DatasetVersion | undefined>,
     );
-    if (existing) throw new Error(`Dataset version ${parsed.version} of this project already exists and is immutable.`);
+    if (existing)
+      throw new Error(`Dataset version ${parsed.version} of this project already exists and is immutable.`);
     transaction.objectStore("datasetVersions").put(parsed);
     await done;
   } catch (error) {
@@ -816,7 +922,10 @@ export async function listExports(projectId: string): Promise<ExportRecord[]> {
 // Explicit deletion
 // ---------------------------------------------------------------------------
 
-async function deleteSampleDescendants(transaction: IDBTransaction, sampleKeys: readonly IDBValidKey[]): Promise<void> {
+async function deleteSampleDescendants(
+  transaction: IDBTransaction,
+  sampleKeys: readonly IDBValidKey[],
+): Promise<void> {
   for (const sampleKey of sampleKeys) {
     const observationKeys = await requestToPromise(
       transaction.objectStore("observations").index("sampleId").getAllKeys(sampleKey),
@@ -858,7 +967,9 @@ export async function deleteFlock(flockId: string): Promise<void> {
   const transaction = db.transaction([...EGG_QUALITY_STORES], "readwrite");
   const done = transactionOutcome(transaction, "Delete flock");
   try {
-    const sampleKeys = await requestToPromise(transaction.objectStore("samples").index("flockId").getAllKeys(flockId));
+    const sampleKeys = await requestToPromise(
+      transaction.objectStore("samples").index("flockId").getAllKeys(flockId),
+    );
     await deleteSampleDescendants(transaction, sampleKeys);
     transaction.objectStore("flocks").delete(flockId);
     await done;
@@ -912,6 +1023,267 @@ export async function deleteObservation(observationId: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Import write path (A7)
+// ---------------------------------------------------------------------------
+
+export interface ImportApplyInput {
+  readonly projectId: string;
+  /** New immutable dataset version the import creates. */
+  readonly datasetVersion: number;
+  readonly format: "csv" | "json";
+  readonly fileName: string | null;
+  /** Injected clock: the one timestamp written to every row of this import. */
+  readonly createdAt: string;
+  readonly fileBytes: number;
+  readonly observationIdPrefix: string;
+  readonly rows: readonly ImportRowInput[];
+  readonly bounds?: PlausibilityBounds;
+  readonly policy?: ImportRowPolicy;
+}
+
+export type ImportApplyRejectionCode =
+  ImportRejectionCode | "unknown-project" | "import-record-exists" | "storage-unavailable";
+
+export type ImportApplyResult =
+  | {
+      readonly status: "applied";
+      readonly observations: readonly Observation[];
+      readonly importRecord: ImportRecord;
+      readonly datasetVersion: DatasetVersion;
+      /** Rows the plan refused under `skip-invalid`; always empty under `reject-import`. */
+      readonly skipped: readonly ImportRowIssue[];
+      /** Unusual-but-valid values stored with a warning flag (A5). */
+      readonly warnings: readonly ImportRowIssue[];
+      readonly rowCount: number;
+    }
+  | {
+      readonly status: "rejected";
+      readonly code: ImportApplyRejectionCode;
+      readonly message: string;
+      readonly errors: readonly ImportRowIssue[];
+    };
+
+/** A rejection raised inside the write transaction so it can abort with a typed reason. */
+class ImportRejectedError extends Error {
+  constructor(
+    readonly code: ImportApplyRejectionCode,
+    message: string,
+    readonly errors: readonly ImportRowIssue[] = [],
+  ) {
+    super(message);
+    this.name = "ImportRejectedError";
+  }
+}
+
+/**
+ * Applies one import atomically (A7).
+ *
+ * Everything happens inside a single read-write transaction: the project and
+ * the samples are re-read, the plan is built from those rows, the observations
+ * and the import record are written, and the dataset version is fingerprinted
+ * from the rows now in the store. Any rejection or storage error aborts the
+ * whole transaction, so an import either lands completely or not at all — there
+ * is no half-imported file to clean up afterwards.
+ */
+export async function applyImport(input: ImportApplyInput): Promise<ImportApplyResult> {
+  if (typeof indexedDB === "undefined") {
+    return {
+      status: "rejected",
+      code: "storage-unavailable",
+      message: "IndexedDB is unavailable in this environment.",
+      errors: [],
+    };
+  }
+  let db: IDBDatabase;
+  try {
+    db = await openDb();
+  } catch (error) {
+    return {
+      status: "rejected",
+      code: "storage-unavailable",
+      message: error instanceof Error ? error.message : "Egg-quality storage could not open.",
+      errors: [],
+    };
+  }
+  let transaction: IDBTransaction;
+  try {
+    transaction = db.transaction(
+      ["projects", "samples", "observations", "derivedValues", "imports", "datasetVersions"],
+      "readwrite",
+    );
+  } catch (error) {
+    return {
+      status: "rejected",
+      code: "storage-unavailable",
+      message: error instanceof Error ? error.message : "The import transaction could not start.",
+      errors: [],
+    };
+  }
+  const done = transactionOutcome(transaction, "Apply import");
+  try {
+    const project = await requestToPromise(transaction.objectStore("projects").get(input.projectId));
+    if (!project) {
+      throw new ImportRejectedError("unknown-project", `Unknown project ${input.projectId}.`);
+    }
+
+    const duplicateVersion = await requestToPromise(
+      transaction
+        .objectStore("datasetVersions")
+        .index("projectVersion")
+        .get([input.projectId, input.datasetVersion]) as IDBRequest<DatasetVersion | undefined>,
+    );
+    if (duplicateVersion) {
+      throw new ImportRejectedError(
+        "dataset-version-exists",
+        `Dataset version ${input.datasetVersion} of this project already exists and is immutable.`,
+      );
+    }
+
+    const samples = await requestToPromise(
+      transaction.objectStore("samples").index("projectId").getAll(input.projectId) as IDBRequest<
+        EggSample[]
+      >,
+    );
+    // Observation ids are the store's primary key, so a collision across projects
+    // would overwrite another project's row: collect every id, not just this
+    // project's, and let the planner refuse the duplicate.
+    const existingObservationIds = (
+      await requestToPromise(transaction.objectStore("observations").getAllKeys())
+    ).map(String);
+    const existingVersions = await requestToPromise(
+      transaction.objectStore("datasetVersions").index("projectId").getAll(input.projectId) as IDBRequest<
+        DatasetVersion[]
+      >,
+    );
+
+    const outcome = planImport({
+      projectId: input.projectId,
+      datasetVersion: input.datasetVersion,
+      format: input.format,
+      fileName: input.fileName,
+      createdAt: input.createdAt,
+      fileBytes: input.fileBytes,
+      observationIdPrefix: input.observationIdPrefix,
+      rows: input.rows,
+      samples,
+      existingObservationIds,
+      existingDatasetVersions: existingVersions.map((record) => record.version),
+      bounds: input.bounds,
+      policy: input.policy,
+    });
+    if (outcome.status === "rejected") {
+      throw new ImportRejectedError(outcome.code, outcome.message, outcome.errors);
+    }
+
+    const plan: ImportPlan = outcome.plan;
+    const observationStore = transaction.objectStore("observations");
+    for (const observation of plan.observations) observationStore.put(observation);
+    transaction.objectStore("imports").put(plan.importRecord);
+
+    const storedObservations = await requestToPromise(
+      observationStore.index("projectId").getAll(input.projectId) as IDBRequest<Observation[]>,
+    );
+    const derivedValues = await requestToPromise(
+      transaction.objectStore("derivedValues").index("projectId").getAll(input.projectId) as IDBRequest<
+        DerivedValue[]
+      >,
+    );
+    const record = buildDatasetVersionRecord({
+      projectId: input.projectId,
+      version: plan.datasetVersion,
+      createdAt: plan.createdAt,
+      samples,
+      observations: storedObservations,
+      derivedValues,
+    });
+    transaction.objectStore("datasetVersions").put(record);
+    await done;
+
+    return {
+      status: "applied",
+      observations: plan.observations,
+      importRecord: plan.importRecord,
+      datasetVersion: record,
+      skipped: plan.skipped,
+      warnings: plan.warnings,
+      rowCount: plan.rowCount,
+    };
+  } catch (error) {
+    try {
+      transaction.abort();
+    } catch {
+      /* the transaction already finished; the rejection below carries the reason */
+    }
+    await done.catch(() => undefined);
+    if (error instanceof ImportRejectedError) {
+      return { status: "rejected", code: error.code, message: error.message, errors: error.errors };
+    }
+    return {
+      status: "rejected",
+      code: "storage-unavailable",
+      message: error instanceof Error ? error.message : "Import could not be written.",
+      errors: [],
+    };
+  }
+}
+
+/**
+ * Snapshots the project's stored rows as one immutable dataset version, in a
+ * single transaction. The fingerprint comes from the rows as they are, so two
+ * snapshots of unchanged data produce the same hash and an existing version
+ * number is refused rather than overwritten.
+ */
+export async function snapshotDatasetVersion(
+  projectId: string,
+  version: number,
+  createdAt: string,
+): Promise<DatasetVersion> {
+  const db = await openDb();
+  const transaction = db.transaction(
+    ["projects", "samples", "observations", "derivedValues", "datasetVersions"],
+    "readwrite",
+  );
+  const done = transactionOutcome(transaction, "Snapshot dataset version");
+  try {
+    const project = await requestToPromise(transaction.objectStore("projects").get(projectId));
+    if (!project) throw new Error(`Dataset version references unknown project ${projectId}.`);
+    const existing = await requestToPromise(
+      transaction.objectStore("datasetVersions").get(datasetVersionId(projectId, version)) as IDBRequest<
+        DatasetVersion | undefined
+      >,
+    );
+    if (existing)
+      throw new Error(`Dataset version ${version} of this project already exists and is immutable.`);
+    const samples = await requestToPromise(
+      transaction.objectStore("samples").index("projectId").getAll(projectId) as IDBRequest<EggSample[]>,
+    );
+    const observations = await requestToPromise(
+      transaction.objectStore("observations").index("projectId").getAll(projectId) as IDBRequest<
+        Observation[]
+      >,
+    );
+    const derivedValues = await requestToPromise(
+      transaction.objectStore("derivedValues").index("projectId").getAll(projectId) as IDBRequest<
+        DerivedValue[]
+      >,
+    );
+    const record = buildDatasetVersionRecord({
+      projectId,
+      version,
+      createdAt,
+      samples,
+      observations,
+      derivedValues,
+    });
+    transaction.objectStore("datasetVersions").put(record);
+    await done;
+    return record;
+  } catch (error) {
+    return abortAndThrow(transaction, done, error, "Dataset version could not be snapshotted.");
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Backup and restore
 // ---------------------------------------------------------------------------
 
@@ -919,19 +1291,38 @@ export async function exportEggQualityBackupData(): Promise<EggQualityBackupData
   const db = await openDb();
   const read = <T>(store: EggQualityStoreName) =>
     requestToPromise(db.transaction(store, "readonly").objectStore(store).getAll() as IDBRequest<T[]>);
-  const [projects, flocks, treatments, samples, observations, derivedValues, datasetVersions, imports, exports] =
-    await Promise.all([
-      read<LabProject>("projects"),
-      read<Flock>("flocks"),
-      read<Treatment>("treatments"),
-      read<EggSample>("samples"),
-      read<Observation>("observations"),
-      read<DerivedValue>("derivedValues"),
-      read<DatasetVersion>("datasetVersions"),
-      read<ImportRecord>("imports"),
-      read<ExportRecord>("exports"),
-    ]);
-  return { projects, flocks, treatments, samples, observations, derivedValues, datasetVersions, imports, exports };
+  const [
+    projects,
+    flocks,
+    treatments,
+    samples,
+    observations,
+    derivedValues,
+    datasetVersions,
+    imports,
+    exports,
+  ] = await Promise.all([
+    read<LabProject>("projects"),
+    read<Flock>("flocks"),
+    read<Treatment>("treatments"),
+    read<EggSample>("samples"),
+    read<Observation>("observations"),
+    read<DerivedValue>("derivedValues"),
+    read<DatasetVersion>("datasetVersions"),
+    read<ImportRecord>("imports"),
+    read<ExportRecord>("exports"),
+  ]);
+  return {
+    projects,
+    flocks,
+    treatments,
+    samples,
+    observations,
+    derivedValues,
+    datasetVersions,
+    imports,
+    exports,
+  };
 }
 
 /** Full JSON bundle with schema version and content fingerprint. */
@@ -959,7 +1350,9 @@ export async function restoreEggQualityBackup(input: unknown): Promise<EggQualit
       EGG_QUALITY_STORES.map((name) => requestToPromise(transaction.objectStore(name).count())),
     );
     if (counts.some((count) => count > 0)) {
-      throw new Error("Restore requires an empty egg-quality database. Export and clear existing data first.");
+      throw new Error(
+        "Restore requires an empty egg-quality database. Export and clear existing data first.",
+      );
     }
     for (const name of EGG_QUALITY_STORES) {
       const rows: readonly { readonly id: string }[] = bundle.data[name];

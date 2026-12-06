@@ -133,14 +133,56 @@ describe("computeDerived: chicken observation with a complete record", () => {
     expect(byDifference.inputFields).toContain("albumenWeight");
   });
 
+  it("computes the mean shell thickness from the recorded sites (EQ-F-020)", () => {
+    const thickness = rowOf(result.derivedValues, "EQ-F-020");
+    expect(thickness.status).toBe("ok");
+    expect(thickness.unit).toBe("mm");
+    // (0.32 + 0.36 + 0.34) / 3 = 0.34
+    expect(thickness.value).toBeCloseTo(0.34, 12);
+    expect(thickness.inputFields).toEqual(["shellThickness"]);
+  });
+
+  it("attempts EQ-F-020 when a site is recorded, and refuses a single reading as a domain error", () => {
+    const single = computeDerived({
+      ...BASE,
+      species: "chicken",
+      measurements: {
+        ...fullRecord(),
+        shellThickness: thicknessEntry([{ location: "equator", value: 0.34 }]),
+      },
+    });
+    const row = rowOf(single.derivedValues, "EQ-F-020");
+    expect(row.status).toBe("domain-error");
+    expect(row.value).toBeNull();
+    expect(single.skipped.map((skip) => skip.formulaId)).not.toContain("EQ-F-020");
+  });
+
+  it("keeps EQ-F-020 out of the batch when no thickness site is recorded", () => {
+    const record = fullRecord();
+    delete record.shellThickness;
+    const withoutThickness = computeDerived({ ...BASE, species: "chicken", measurements: record });
+    expect(withoutThickness.derivedValues.some((row) => row.formulaId === "EQ-F-020")).toBe(false);
+    expect(withoutThickness.skipped.map((skip) => skip.formulaId)).toContain("EQ-F-020");
+  });
+
   it("reports formulas the record does not cover as skipped, not as missing", () => {
     expect(result.skipped.map((skip) => skip.formulaId)).toContain("EQ-F-014");
     expect(result.derivedValues.some((row) => row.formulaId === "EQ-F-014")).toBe(false);
   });
 
   it("is deterministic: identical input yields identical output (A16)", () => {
-    const first = computeDerived({ ...BASE, species: "chicken", measurements: fullRecord(), albumenHeightPoints: 1 });
-    const second = computeDerived({ ...BASE, species: "chicken", measurements: fullRecord(), albumenHeightPoints: 1 });
+    const first = computeDerived({
+      ...BASE,
+      species: "chicken",
+      measurements: fullRecord(),
+      albumenHeightPoints: 1,
+    });
+    const second = computeDerived({
+      ...BASE,
+      species: "chicken",
+      measurements: fullRecord(),
+      albumenHeightPoints: 1,
+    });
     expect(JSON.stringify(second)).toBe(JSON.stringify(first));
   });
 
@@ -181,7 +223,15 @@ describe("computeDerived: sparse record", () => {
       expect.arrayContaining(["EQ-F-007", "EQ-F-010", "EQ-F-013", "EQ-F-017", "EQ-F-020", "EQ-F-022"]),
     );
     const computed = result.derivedValues.map((row) => row.formulaId);
-    expect(computed).toEqual(["EQ-F-001", "EQ-F-002", "EQ-F-003", "EQ-F-004", "EQ-F-005", "EQ-F-006", "EQ-F-008"]);
+    expect(computed).toEqual([
+      "EQ-F-001",
+      "EQ-F-002",
+      "EQ-F-003",
+      "EQ-F-004",
+      "EQ-F-005",
+      "EQ-F-006",
+      "EQ-F-008",
+    ]);
   });
 });
 
@@ -307,7 +357,10 @@ describe("derived-value conversion helpers", () => {
   });
 
   it("drops a species-gated evaluation instead of inventing a row", () => {
-    const gated = haughUnit({ albumenHeightMm: 8, eggWeightG: 60, albumenHeightPoints: 1 }, { species: "goose" });
+    const gated = haughUnit(
+      { albumenHeightMm: 8, eggWeightG: 60, albumenHeightPoints: 1 },
+      { species: "goose" },
+    );
     expect(gated.status).toBe("species-gated");
     expect(
       toDerivedValue(gated, {

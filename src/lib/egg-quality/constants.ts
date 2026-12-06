@@ -43,14 +43,24 @@ function defineTableConstant<T extends Readonly<Record<string, number | null>>>(
   return definition.value;
 }
 
-/** The percent convention written as `× 100` in registry EQ-F-001/005/012/013/014/015/016/021. */
+/** The percent convention written as `× 100` in registry EQ-F-001/005/010/012/013/014/015/016/021. */
 export const PERCENT_SCALE = defineNumberConstant({
   key: "PERCENT_SCALE",
   value: 100,
   unit: null,
-  formulaIds: ["EQ-F-001", "EQ-F-005", "EQ-F-012", "EQ-F-013", "EQ-F-014", "EQ-F-015", "EQ-F-016", "EQ-F-021"],
+  formulaIds: [
+    "EQ-F-001",
+    "EQ-F-005",
+    "EQ-F-010",
+    "EQ-F-012",
+    "EQ-F-013",
+    "EQ-F-014",
+    "EQ-F-015",
+    "EQ-F-016",
+    "EQ-F-021",
+  ],
   referenceIds: ["wang-2021", "samli-2026", "konca-2026"],
-  note: "Percent form: the ratio is multiplied by 100, as each of these registry equations writes it.",
+  note: "Percent form: the ratio is multiplied by 100, as each of these registry equations writes it. EQ-F-010 is included because HU = 100 × log10(...) uses the same factor.",
 });
 
 /** EQ-F-004: V = (π/6) × L × W². The 6 is the equation's own divisor. */
@@ -271,4 +281,57 @@ export function registryConstants(): readonly RegistryConstantDefinition[] {
 
 export function registryConstant(key: string): RegistryConstantDefinition | null {
   return DEFINITIONS.find((definition) => definition.key === key) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Operational resource limits (not registry constants)
+// ---------------------------------------------------------------------------
+//
+// These are engineering limits on an import request, not science: they bound
+// the memory one browser tab spends on a single file, and they are deliberately
+// *not* passed to `defineNumberConstant`, so `registryConstants()` stays exactly
+// the registry's own table (B3 parity is unaffected).
+//
+// The file limit is 5 MB: a lab CSV of a full study (50 000 rows × ~40 bytes of
+// measurements plus headers) is roughly 2–3 MB, so 5 MB leaves headroom while
+// staying far below what a single IndexedDB transaction can write comfortably.
+// The row limit is 50 000 rows: past that, one transaction holds too many
+// records for a mid-range phone, and the honest answer is to split the study by
+// sampling date rather than to pretend the tab will survive.
+
+/** Largest import file accepted, in bytes. */
+export const MAX_IMPORT_FILE_BYTES = 5_000_000;
+
+/** Largest number of data rows accepted in one import. */
+export const MAX_IMPORT_ROWS = 50_000;
+
+export interface ImportLimitCheck {
+  readonly ok: boolean;
+  readonly code: "file-too-large" | "too-many-rows" | null;
+  readonly message: string | null;
+}
+
+/** Pure limit check used before a file is parsed and again before it is stored. */
+export function checkImportLimits(byteLength: number, rowCount: number): ImportLimitCheck {
+  if (!Number.isFinite(byteLength) || byteLength < 0) {
+    return { ok: false, code: "file-too-large", message: "Import size is not a valid byte count." };
+  }
+  if (byteLength > MAX_IMPORT_FILE_BYTES) {
+    return {
+      ok: false,
+      code: "file-too-large",
+      message: `Import is ${byteLength} bytes; the limit is ${MAX_IMPORT_FILE_BYTES} bytes. Split the file and import the parts.`,
+    };
+  }
+  if (!Number.isInteger(rowCount) || rowCount < 0) {
+    return { ok: false, code: "too-many-rows", message: "Import row count is not a non-negative integer." };
+  }
+  if (rowCount > MAX_IMPORT_ROWS) {
+    return {
+      ok: false,
+      code: "too-many-rows",
+      message: `Import has ${rowCount} rows; the limit is ${MAX_IMPORT_ROWS}. Split the study and import it in parts.`,
+    };
+  }
+  return { ok: true, code: null, message: null };
 }

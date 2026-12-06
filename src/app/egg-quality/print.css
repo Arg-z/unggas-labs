@@ -1,0 +1,68 @@
+/**
+ * Print rules for the egg-quality report route (A14, O2).
+ *
+ * Loaded only by the report page, so these overrides cannot move anything else.
+ * Two problems are solved here rather than in the components:
+ *
+ * 1. A dark-theme session must not print a black page. The print sheet resets the
+ *    design tokens to their light values for the duration of the print.
+ * 2. Tables live inside horizontally scrollable regions on screen; on paper a
+ *    scroll region clips instead of scrolling, so the report regions print open.
+ *
+ * No colour is invented: the tokens are the light-theme values from globals.css.
+ */
+
+@media print {
+  :root,
+  html.dark {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f4f6f5;
+    --foreground: #101413;
+    --muted: #3f4b47;
+    --line: #b9c2bf;
+    --accent: #0b4a40;
+    --focus: #0b4a40;
+  }
+
+  @page {
+    margin: 16mm 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    color: #101413;
+  }
+
+  /* The site shell is not part of the report. */
+  body > header,
+  body > footer {
+    display: none !important;
+  }
+
+  .eq-report {
+    max-width: none;
+  }
+
+  .eq-report-section {
+    border-color: #b9c2bf;
+    break-inside: avoid;
+  }
+
+  /* A scroll region cannot scroll on paper: print the whole table instead. */
+  .eq-report [role="region"] {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .eq-report table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 9.5pt;
+  }
+
+  .eq-report a[href]::after {
+    content: "";
+  }
+}

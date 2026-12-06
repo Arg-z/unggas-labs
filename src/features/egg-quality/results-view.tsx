@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Badge, Button, Select } from "@/components/ui";
 import { writeDerivedValues } from "@/lib/egg-quality/db";
 import { computeDerived, type ComputeDerivedResult, type InterpretationResult } from "@/lib/egg-quality/engine";
 import { allFormulaProvenance, type FormulaProvenance } from "@/lib/egg-quality/provenance";
 import { evaluateSpeciesGate } from "@/lib/egg-quality/species-gate";
-import type { Observation, SpeciesId } from "@/lib/egg-quality/schema";
+import type { DerivedValue, Observation, SpeciesId } from "@/lib/egg-quality/schema";
 import type { Locale } from "@/lib/i18n";
+import { startSeriesCompute, type SeriesComputation } from "./batch-compute";
 import { sampleIndex, speciesForObservation, type ProjectBundle } from "./data";
 import {
   derivationLabel,
@@ -19,7 +20,7 @@ import {
   speciesLabel,
   translate,
 } from "./format";
-import { EmptyState, Note, ObjectBadge, SectionCard, Stamp } from "./ui";
+import { EmptyState, Note, ObjectBadge, ScrollArea, SectionCard, Stamp, Td, Th } from "./ui";
 
 /**
  * Derived-value view. Every number is rendered together with the metadata that
@@ -34,6 +35,14 @@ type GateSummary = {
   readonly warned: number;
   readonly blocked: readonly string[];
 };
+
+/** Batch limit: the worker copies the inputs, so the series stays bounded like every other view. */
+const MAX_BATCH_OBSERVATIONS = 500;
+
+/** Sort order for a batch row list: registry order is not available from rows alone, so id order. */
+function byFormulaId(left: DerivedValue, right: DerivedValue): number {
+  return left.formulaId.localeCompare(right.formulaId);
+}
 
 function gateSummaryFor(species: SpeciesId, electOutsideScope: boolean): GateSummary {
   let allowed = 0;
@@ -173,12 +182,86 @@ export function ResultsView({
   const [computedFor, setComputedFor] = useState<string | null>(null);
   const [message, setMessage] = useState<{ readonly tone: "ok" | "error"; readonly text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ readonly jobId: string; readonly done: number; readonly total: number } | null>(
+    null,
+  );
+  const [batchOutcome, setBatchOutcome] = useState<SeriesComputation | null>(null);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const batchJobRef = useRef<{ readonly jobId: string; readonly cancel: () => void } | null>(null);
+  const batchJobId = useRef<string | null>(null);
 
   const samples = useMemo(() => sampleIndex(bundle.samples), [bundle.samples]);
   const observation: Observation | null =
     bundle.observations.find((candidate) => candidate.id === selectedObservationId) ?? null;
   const species: SpeciesId = observation ? speciesForObservation(observation, samples) : "chicken";
-  const gate = useMemo(() => gateSummaryFor(species, electOutsideScope), [species, electOutsideScope]);
+  /**
+   * Gate sweep over the registry: eighteen lookups on a pure table. It is
+   * computed during render rather than kept in a manual memo the compiler cannot
+   * preserve; the cost is a few microseconds and the result is identical.
+   */
+  const gate = gateSummaryFor(species, electOutsideScope);
+
+  /**
+   * Series recompute in the worker (A12). The job id is the stale-result guard:
+   * a cancelled or superseded run cannot write state, because the ref holds the
+   * token of the run the screen is currently showing.
+   */
+  async function recomputeSeries() {
+    setMessage(null);
+    setBatchOutcome(null);
+    const series = startSeriesCompute({
+      observations: bundle.observations.slice(0, MAX_BATCH_OBSERVATIONS),
+      samples,
+      electOutsideScope,
+      onProgress: (progress) => {
+        if (batchJobId.current !== progress.jobId) return;
+        setBatchProgress(progress);
+      },
+    });
+    batchJobRef.current = series;
+    batchJobId.current = series.jobId;
+    setBatchRunning(true);
+    setBatchProgress({
+      jobId: series.jobId,
+      done: 0,
+      total: Math.min(bundle.observations.length, MAX_BATCH_OBSERVATIONS),
+    });
+    const outcome = await series.promise;
+    if (batchJobId.current !== outcome.jobId) return;
+    setBatchRunning(false);
+    setBatchOutcome(outcome);
+    if (outcome.status === "complete") {
+      setMessage({
+        tone: "ok",
+        text: `${tr("eqBatchComplete")} · ${outcome.rowCount} ${tr("eqBatchRowCount")}`,
+      });
+    } else if (outcome.status === "cancelled") {
+      setMessage({ tone: "ok", text: tr("eqBatchCancelled") });
+    } else if (outcome.status === "fallback") {
+      setMessage({ tone: "ok", text: `${tr("eqBatchFallback")} ${outcome.message ?? ""}`.trim() });
+    } else {
+      setMessage({ tone: "error", text: `${tr("eqBatchFailed")}: ${outcome.message ?? ""}`.trim() });
+    }
+  }
+
+  function cancelSeries() {
+    batchJobRef.current?.cancel();
+    setBatchRunning(false);
+  }
+
+  async function persistBatchRows(rows: readonly DerivedValue[]) {
+    if (!observation || rows.length === 0) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const write = await writeDerivedValues(observation.id, rows);
+      setMessage({ tone: "ok", text: `${tr("eqSave")}: ${write.written.length} / ${rows.length}` });
+    } catch (error) {
+      setMessage({ tone: "error", text: error instanceof Error ? error.message : tr("eqLoadError") });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function compute(observationToCompute: Observation) {
     setBusy(true);
@@ -223,6 +306,11 @@ export function ResultsView({
   }
 
   const visibleResult = result && computedFor === observation?.id ? result : null;
+  const batchRowsForSelection = observation && batchOutcome ? [...(batchOutcome.resultsByObservation.get(observation.id) ?? [])].sort(byFormulaId) : [];
+  const batchPercent =
+    batchProgress === null
+      ? 0
+      : Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100);
 
   return (
     <SectionCard id="eq-results" title={tr("eqResultsTitle")} lead={tr("eqResultsLead")}>
@@ -288,6 +376,110 @@ export function ResultsView({
               />
               {tr("eqElectOutsideScope")}
             </label>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="mt-4 rounded-md border border-line p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{tr("eqBatchTitle")}</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void recomputeSeries()}
+              disabled={batchRunning || bundle.observations.length === 0}
+            >
+              {batchRunning ? tr("eqComputing") : tr("eqBatchRun")}
+            </Button>
+            {batchRunning ? (
+              <Button variant="ghost" onClick={cancelSeries}>
+                {tr("eqCancel")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqBatchLead")}</p>
+
+        {batchProgress !== null && (batchRunning || batchOutcome !== null) ? (
+          <div className="mt-2">
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={batchProgress.total}
+              aria-valuenow={batchProgress.done}
+              aria-label={tr("eqBatchProgress")}
+              className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
+            >
+              <div
+                className="h-full bg-accent transition-[width] duration-150 motion-reduce:transition-none"
+                style={{ width: `${batchPercent}%` }}
+              />
+            </div>
+            <p className="mt-1 font-mono text-[11px] text-muted">
+              {`${batchProgress.done}/${batchProgress.total} · ${tr("eqBatchJob")} ${batchProgress.jobId}`}
+            </p>
+          </div>
+        ) : null}
+
+        {batchOutcome?.status === "complete" ? (
+          <p className="mt-2 text-xs leading-relaxed text-accent">
+            {`${tr("eqBatchOffMainThread")} · ${batchOutcome.rowCount} ${tr("eqBatchRowCount")}`}
+          </p>
+        ) : null}
+
+        {batchRowsForSelection.length > 0 ? (
+          <div className="mt-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-medium text-foreground">{tr("eqBatchRows")}</h4>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void persistBatchRows(batchRowsForSelection)}
+                disabled={busy}
+              >
+                {tr("eqBatchSaveRows")}
+              </Button>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqBatchRowsLead")}</p>
+            <div className="mt-2">
+              <ScrollArea label={tr("eqBatchRows")}>
+                <table className="w-full min-w-[32rem] border-collapse">
+                  <thead className="border-b border-line">
+                    <tr>
+                      <Th>{tr("eqFormulaId")}</Th>
+                      <Th>{tr("eqFormulaVersion")}</Th>
+                      <Th className="text-right">{tr("eqValue")}</Th>
+                      <Th>{tr("eqUnit")}</Th>
+                      <Th>{tr("eqMissingInput")}</Th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batchRowsForSelection.map((row) => (
+                      <tr key={row.id} className="border-b border-line/60 last:border-0">
+                        <Td className="font-mono text-xs">{row.formulaId}</Td>
+                        <Td className="font-mono text-xs text-muted">{row.formulaVersion}</Td>
+                        <Td className="whitespace-nowrap text-right font-mono text-xs">
+                          {row.value === null ? (
+                            <span className="text-red-700 dark:text-red-300">
+                              {row.status === "missing-input" ? tr("eqMissingInput") : tr("eqDomainError")}
+                            </span>
+                          ) : (
+                            <>
+                              {formatNumber(row.value, true)}
+                              {row.status === "estimate" ? <span className="ml-1 text-accent">{tr("eqEstimate")}</span> : null}
+                            </>
+                          )}
+                        </Td>
+                        <Td className="whitespace-nowrap text-xs text-muted">{formatUnit(row.unit)}</Td>
+                        <Td className="text-xs text-muted">
+                          {row.missingInputs.map((field) => inputLabel(locale, field)).join(", ")}
+                        </Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollArea>
+            </div>
           </div>
         ) : null}
       </div>

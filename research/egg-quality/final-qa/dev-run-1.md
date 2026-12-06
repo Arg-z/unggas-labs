@@ -2,7 +2,7 @@
 
 Date (UTC): 2026-12-06T09:25–09:27Z
 Host: InstaBox sandbox `muse-2` (4 vCPU / 8 GB, persistent disk 20 GB) — all execution on muse-2; nothing run on AWS.
-InstaBox identity (`instabox whoami`): arga10.manurung@gmail.com (user -35201), org personal/free plan.
+InstaBox identity: verified via `instabox whoami` (account identity redacted per DEVELOPMENT_POLICY — no personal emails, account ids or plan details in the repo).
 
 ## Sync
 

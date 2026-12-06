@@ -141,6 +141,12 @@ export const eggSampleSchema = z
     breed: breedStrainSchema.nullable(),
     flockId: idString.nullable(),
     treatmentId: idString.nullable(),
+    /**
+     * Bird or cage identifier when the operator records one (pseudoreplication
+     * key). Optional so a record captured before the field existed stays valid;
+     * absent or null means "not recorded", never "one bird".
+     */
+    clusterId: z.string().trim().min(1).max(80).nullable().optional(),
     /** Egg index inside its experimental unit; part of the pseudoreplication key. */
     replicate: positiveInteger,
     sampleLabel: shortText,
@@ -407,7 +413,11 @@ export const measurementEntrySchema = z
       ctx.addIssue({ code: "custom", path: ["issues"], message: "An ok measurement cannot carry warnings." });
     }
     if (entry.quality === "unusual" && entry.issues.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["issues"], message: "An unusual measurement requires an issue code." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["issues"],
+        message: "An unusual measurement requires an issue code.",
+      });
     }
     if (!isStorageUnit(entry.unit)) {
       ctx.addIssue({
@@ -455,7 +465,11 @@ export const observationSchema = z
   .superRefine((observation, ctx) => {
     const entries = Object.entries(observation.measurements);
     if (entries.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["measurements"], message: "An observation needs at least one measurement." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["measurements"],
+        message: "An observation needs at least one measurement.",
+      });
     }
     for (const [key, entry] of entries) {
       if (!isMeasurementFieldKey(key)) continue;
@@ -534,7 +548,10 @@ export const derivedValueSchema = z
     id: idString,
     projectId: idString,
     observationId: idString,
-    formulaId: z.string().trim().regex(/^EQ-[FX]-\d{3}$/, "Formula id must match the registry form EQ-F-### or EQ-X-###."),
+    formulaId: z
+      .string()
+      .trim()
+      .regex(/^EQ-[FX]-\d{3}$/, "Formula id must match the registry form EQ-F-### or EQ-X-###."),
     formulaVersion: z.string().trim().min(1).max(40),
     derivationClass: z.enum(DERIVATION_CLASSES),
     value: finiteNumber.nullable(),
@@ -550,27 +567,48 @@ export const derivedValueSchema = z
   .superRefine((derived, ctx) => {
     const computable = derived.status === "ok" || derived.status === "estimate";
     if (computable && derived.value === null) {
-      ctx.addIssue({ code: "custom", path: ["value"], message: `A ${derived.status} value requires a number.` });
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: `A ${derived.status} value requires a number.`,
+      });
     }
     if (!computable && derived.value !== null) {
-      ctx.addIssue({ code: "custom", path: ["value"], message: `A ${derived.status} value carries no number.` });
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: `A ${derived.status} value carries no number.`,
+      });
     }
     if (derived.status === "missing-input" && derived.missingInputs.length === 0) {
-      ctx.addIssue({ code: "custom", path: ["missingInputs"], message: "A missing-input value must name its missing inputs." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["missingInputs"],
+        message: "A missing-input value must name its missing inputs.",
+      });
     }
     if (derived.status !== "missing-input" && derived.missingInputs.length > 0) {
-      ctx.addIssue({ code: "custom", path: ["missingInputs"], message: "Only a missing-input value names missing inputs." });
+      ctx.addIssue({
+        code: "custom",
+        path: ["missingInputs"],
+        message: "Only a missing-input value names missing inputs.",
+      });
     }
     if (derived.status === "estimate" && derived.derivationClass === "deterministically-derived") {
       ctx.addIssue({
         code: "custom",
         path: ["status"],
-        message: "A deterministic result is not an estimate; estimate values are empirical or interpretative.",
+        message:
+          "A deterministic result is not an estimate; estimate values are empirical or interpretative.",
       });
     }
     for (const field of derived.missingInputs) {
       if (!derived.inputFields.includes(field)) {
-        ctx.addIssue({ code: "custom", path: ["missingInputs"], message: `${field} is not among the formula inputs.` });
+        ctx.addIssue({
+          code: "custom",
+          path: ["missingInputs"],
+          message: `${field} is not among the formula inputs.`,
+        });
       }
     }
   });
@@ -587,7 +625,10 @@ export const datasetVersionSchema = z.object({
   version: positiveInteger,
   createdAt: timestamp,
   /** FNV-1a 64-bit fingerprint of the snapshot content; see hash.ts. */
-  contentHash: z.string().trim().regex(/^[0-9a-f]{16}$/),
+  contentHash: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]{16}$/),
   sampleCount: nonNegativeInteger,
   observationCount: nonNegativeInteger,
   derivedValueCount: nonNegativeInteger,

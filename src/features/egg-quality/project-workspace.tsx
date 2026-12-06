@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n";
 import { loadProjectBundle, type ProjectBundle } from "./data";
 import { formatDate, translate } from "./format";
 import { DatasetImport } from "./dataset-import";
+import { DatasetSnapshotPanel } from "./dataset-snapshot";
 import { ObservationPanel } from "./observation-panel";
 import { ResultsView } from "./results-view";
 import { SamplePanel } from "./sample-panel";
@@ -55,8 +56,16 @@ export function ProjectWorkspace({ locale, projectId }: { locale: Locale; projec
     }
   }, [projectId, tr]);
 
+  /**
+   * Initial load, once per loader identity. The call sits inside an async wrapper
+   * so the effect body only starts the loader, which is the shape
+   * react-hooks/set-state-in-effect accepts (same as the Product 003 workspaces);
+   * the loader still owns its state writes.
+   */
   useEffect(() => {
-    void load();
+    void (async () => {
+      await load();
+    })();
   }, [load]);
 
   if (state.status === "loading") return <LoadingState label={tr("eqLoading")} />;
@@ -76,6 +85,7 @@ export function ProjectWorkspace({ locale, projectId }: { locale: Locale; projec
     { id: "eq-entry", label: tr("eqSectionEntry") },
     { id: "eq-groups", label: tr("eqSectionGroups") },
     { id: "eq-import", label: tr("eqSectionImport") },
+    { id: "eq-snapshots", label: tr("eqSectionSnapshots") },
     { id: "eq-results", label: tr("eqSectionResults") },
     { id: "eq-stats", label: tr("eqSectionStats") },
   ];
@@ -161,8 +171,9 @@ export function ProjectWorkspace({ locale, projectId }: { locale: Locale; projec
         />
         <TreatmentPanel locale={locale} bundle={bundle} onChanged={load} />
         <SectionCard id="eq-import" title={tr("eqImportTitle")} lead={tr("eqImportLead")}>
-          <DatasetImport locale={locale} />
+          <DatasetImport locale={locale} bundle={bundle} onChanged={load} />
         </SectionCard>
+        <DatasetSnapshotPanel locale={locale} bundle={bundle} onChanged={load} />
         <ResultsView
           locale={locale}
           bundle={bundle}

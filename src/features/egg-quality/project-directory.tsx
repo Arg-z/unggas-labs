@@ -39,8 +39,16 @@ export function ProjectDirectory({ locale }: { locale: Locale }) {
     }
   }, [tr]);
 
+  /**
+   * Initial load, once per loader identity. The call sits inside an async wrapper
+   * so the effect body only starts the loader, which is the shape
+   * react-hooks/set-state-in-effect accepts (same as the Product 003 workspaces);
+   * the loader still owns its state writes.
+   */
   useEffect(() => {
-    void load();
+    void (async () => {
+      await load();
+    })();
   }, [load]);
 
   async function create() {

@@ -264,6 +264,15 @@ describe("statistic definitions", () => {
     }
   });
 
+  it("defines the range as max - min and says when it is undefined", () => {
+    const range = statisticDefinition("range");
+    expect(range?.definition).toContain("max - min");
+    expect(range?.definition.toLowerCase()).toContain("largest");
+    expect(range?.definition.toLowerCase()).toContain("smallest");
+    expect(range?.undefinedWhen).toContain("n = 0");
+    expect(range?.minimumN).toBe(1);
+  });
+
   it("pins the quantile convention and the tie handling as named conventions", () => {
     expect(QUANTILE_CONVENTION).toBe("R-7 (type 7, linear interpolation)");
     expect(statisticDefinition("median")?.convention).toBe(QUANTILE_CONVENTION);
@@ -715,7 +724,11 @@ describe("treatment-level summaries", () => {
     expect(definedValue(summaryOf(flockGroup).mean)).toBe(51);
     expect(definedValue(summaryOf(flockGroup).standardDeviation)).toBe(1);
     expect(flockGroup?.independence.includedNonIndependent).toBe(3);
+    // The warning must state both facts verbatim: the eggs are not independent
+    // replicates, and the numbers are descriptive only.
     expect(flockGroup?.independence.pseudoreplicationWarning).toContain("not independent replicates");
+    expect(flockGroup?.independence.pseudoreplicationWarning).toContain("no inferential claim");
+    expect(flockGroup?.independence.pseudoreplicationWarning).toContain("descriptive statistics");
     expect(flockGroup?.inferentialClaimsBlocked).toBe(true);
     expect(flockGroup?.excludedFromGroup).toHaveLength(0);
   });

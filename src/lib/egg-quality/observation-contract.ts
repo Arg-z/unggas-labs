@@ -23,7 +23,8 @@ import {
  * and must not be counted as n independent replicates.
  */
 
-export type ObservationContractReason = "aggregate-not-per-egg" | "synthetic-not-per-egg" | "synthetic-not-evidence";
+export type ObservationContractReason =
+  "aggregate-not-per-egg" | "synthetic-not-per-egg" | "synthetic-not-evidence";
 
 export type ObservationEligibility =
   | { readonly allowed: true }
@@ -34,7 +35,8 @@ const ELIGIBILITY_MESSAGES: Readonly<Record<ObservationContractReason, string>> 
     "An aggregate observation summarises a group; it cannot enter per-egg computation or per-egg statistics.",
   "synthetic-not-per-egg":
     "A synthetic observation is an engineering fixture; it cannot enter per-egg computation or per-egg statistics.",
-  "synthetic-not-evidence": "A synthetic observation is an engineering fixture and never counts as scientific evidence.",
+  "synthetic-not-evidence":
+    "A synthetic observation is an engineering fixture and never counts as scientific evidence.",
 };
 
 function denied(reason: ObservationContractReason): ObservationEligibility {
@@ -42,13 +44,19 @@ function denied(reason: ObservationContractReason): ObservationEligibility {
 }
 
 /** Per-egg computation and per-egg statistics: `individual` only. */
-export function perEggEligibility(observation: { readonly observationType: ObservationType }): ObservationEligibility {
+export function perEggEligibility(observation: {
+  readonly observationType: ObservationType;
+}): ObservationEligibility {
   if (observation.observationType === "individual") return { allowed: true };
-  return denied(observation.observationType === "aggregate" ? "aggregate-not-per-egg" : "synthetic-not-per-egg");
+  return denied(
+    observation.observationType === "aggregate" ? "aggregate-not-per-egg" : "synthetic-not-per-egg",
+  );
 }
 
 /** Evidence views: `synthetic` is excluded, `aggregate` stays reference context. */
-export function evidenceEligibility(observation: { readonly observationType: ObservationType }): ObservationEligibility {
+export function evidenceEligibility(observation: {
+  readonly observationType: ObservationType;
+}): ObservationEligibility {
   if (observation.observationType === "synthetic") return denied("synthetic-not-evidence");
   return { allowed: true };
 }
@@ -105,6 +113,8 @@ export interface SampleIdentity {
   readonly flockId: string | null;
   readonly treatmentId: string | null;
   readonly replicate: number;
+  /** Bird or cage identifier the operator recorded; absent or null when unknown. */
+  readonly clusterId?: string | null;
 }
 
 export interface ExperimentalUnitContext {
@@ -114,21 +124,45 @@ export interface ExperimentalUnitContext {
   readonly siblings?: readonly SampleIdentity[];
 }
 
-export type PseudoreplicationReason = "egg-level-unit" | "shared-cluster-unit" | "unknown-experimental-unit" | "single-unit";
+export type PseudoreplicationReason =
+  "egg-level-unit" | "shared-cluster-unit" | "unknown-experimental-unit" | "single-unit";
 
 export interface PseudoreplicationAssessment {
   readonly independent: boolean;
   readonly unit: ExperimentalUnit | "unknown";
   readonly clusterKey: string | null;
+  /** Recorded bird/cage identifier this assessment clustered on, when there is one. */
+  readonly clusterId: string | null;
   readonly reason: PseudoreplicationReason;
   readonly sharedWith: readonly string[];
   readonly note: string;
 }
 
+/**
+ * Cluster key for one sample under the declared unit.
+ *
+ * A recorded bird or cage identifier is the finest key the data can prove, so
+ * eggs sharing it are one cluster inside a treatment. Without an identifier the
+ * fallback stays flock × treatment: the record cannot tell two birds of one
+ * flock apart, and pretending otherwise would claim independence the data does
+ * not carry.
+ */
 function clusterKeyFor(sample: SampleIdentity, unit: ExperimentalUnit): string {
   if (unit === "egg") return `${sample.projectId}::egg::${sample.id}`;
+  const clusterId = recordedClusterId(sample);
+  if (clusterId !== null) {
+    return `${sample.projectId}::${unit}::cluster::${clusterId}::${sample.treatmentId ?? "unassigned"}`;
+  }
   if (unit === "flock") return `${sample.projectId}::flock::${sample.flockId ?? "unassigned"}`;
   return `${sample.projectId}::${unit}::${sample.flockId ?? "unassigned"}::${sample.treatmentId ?? "unassigned"}`;
+}
+
+/** The recorded identifier, trimmed, or null when it is absent, blank or not a string. */
+function recordedClusterId(sample: SampleIdentity): string | null {
+  const value = sample.clusterId;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
 }
 
 /**
@@ -150,6 +184,7 @@ export function isIndependentExperimentalUnit(
       independent: false,
       unit: "unknown",
       clusterKey: null,
+      clusterId: recordedClusterId(sample),
       reason: "unknown-experimental-unit",
       sharedWith: [],
       note: "No treatment record declares the experimental unit, so independence cannot be established. Attach the treatment before treating this sample as a replicate.",
@@ -163,6 +198,7 @@ export function isIndependentExperimentalUnit(
       independent: true,
       unit,
       clusterKey,
+      clusterId: recordedClusterId(sample),
       reason: "egg-level-unit",
       sharedWith: [],
       note: "The treatment declares the egg as the experimental unit, so each egg is one independent replicate.",
@@ -175,14 +211,20 @@ export function isIndependentExperimentalUnit(
     .filter((sibling) => clusterKeyFor(sibling, unit) === clusterKey)
     .map((sibling) => sibling.id)
     .sort();
+  const clusterId = recordedClusterId(sample);
   const clusterLabel =
-    unit === "flock" ? "flock" : `flock × treatment cluster (the record carries no ${unit} identifier)`;
+    clusterId !== null
+      ? `${unit} (${clusterId})`
+      : unit === "flock"
+        ? "flock"
+        : `flock × treatment cluster (the record carries no ${unit} identifier)`;
 
   if (sharedWith.length > 0) {
     return {
       independent: false,
       unit,
       clusterKey,
+      clusterId,
       reason: "shared-cluster-unit",
       sharedWith,
       note: `Experimental unit is the ${unit}; ${sharedWith.length} other egg(s) of this project share the same ${clusterLabel}. They are not independent replicates.`,
@@ -193,6 +235,7 @@ export function isIndependentExperimentalUnit(
     independent: true,
     unit,
     clusterKey,
+    clusterId,
     reason: "single-unit",
     sharedWith: [],
     note: `Experimental unit is the ${unit} and no other egg in the supplied set shares it.`,
@@ -229,7 +272,8 @@ export function checkProtocolCompleteness(
     issues.push({
       code: "albumen-height-points-unspecified",
       field: "albumenHeight",
-      message: "Albumen height is stored without its point count (1 or 3); the measurement is not comparable across protocols.",
+      message:
+        "Albumen height is stored without its point count (1 or 3); the measurement is not comparable across protocols.",
     });
   }
 
@@ -237,7 +281,8 @@ export function checkProtocolCompleteness(
     issues.push({
       code: "shell-membrane-state-unspecified",
       field: record.shellThickness ? "shellThickness" : "shellWeight",
-      message: "Shell measurements are stored without the membrane state; membrane-inclusive and calcified-only values are not interchangeable.",
+      message:
+        "Shell measurements are stored without the membrane state; membrane-inclusive and calcified-only values are not interchangeable.",
     });
   }
 
@@ -247,7 +292,8 @@ export function checkProtocolCompleteness(
     issues.push({
       code: "thickness-locations-unspecified",
       field: "shellThickness",
-      message: "Shell thickness is stored without its site list, so the mean is not comparable across protocols.",
+      message:
+        "Shell thickness is stored without its site list, so the mean is not comparable across protocols.",
     });
   }
   if (thickness && declared.size > 0) {
@@ -275,7 +321,8 @@ export function checkProtocolCompleteness(
       issues.push({
         code: "strength-orientation-unspecified",
         field: "breakingStrength",
-        message: "Breaking strength is stored without the loading orientation; orientation changes the value by large factors.",
+        message:
+          "Breaking strength is stored without the loading orientation; orientation changes the value by large factors.",
       });
     }
   }
@@ -284,7 +331,8 @@ export function checkProtocolCompleteness(
     issues.push({
       code: "density-method-unspecified",
       field: record.submergedWeight ? "submergedWeight" : "eggVolume",
-      message: "A density input is stored without the measurement method; the methods are not interchangeable.",
+      message:
+        "A density input is stored without the measurement method; the methods are not interchangeable.",
     });
   }
 

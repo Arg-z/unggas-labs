@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button, Select } from "@/components/ui";
-import { computeDerived } from "@/lib/egg-quality/engine";
+import { formulaProvenance } from "@/lib/egg-quality/provenance";
 import { summariseByTreatment, summarisePerEgg } from "@/lib/egg-quality/stats";
 import { canonicalValues } from "@/lib/egg-quality/validation";
 import { MEASUREMENT_FIELDS, MEASUREMENT_FIELD_KEYS, type MeasurementFieldKey } from "@/lib/egg-quality/schema";
 import type { Locale } from "@/lib/i18n";
+import { startSeriesCompute, type SeriesComputeHandle } from "./batch-compute";
+import { ChartsSection } from "./charts-section";
 import { sampleIndex, type ProjectBundle } from "./data";
 import { experimentalUnitLabel, fieldLabel, formatNumber, formatUnit, translate } from "./format";
+import { DERIVED_PREFIX, MEASURED_PREFIX, type ParameterOption } from "./parameters";
 import {
   toPanelPerEgg,
   toPanelTreatment,
@@ -32,17 +35,6 @@ import { EmptyState, Note, ScrollArea, SectionCard, Td, Th } from "./ui";
  */
 
 const MAX_OBSERVATIONS = 500;
-const DERIVED_PREFIX = "derived:";
-const MEASURED_PREFIX = "measurement:";
-
-interface ParameterOption {
-  readonly key: string;
-  readonly label: string;
-  readonly unit: string;
-  readonly kind: "measured" | "derived";
-  readonly field: MeasurementFieldKey | null;
-  readonly formulaId: string | null;
-}
 
 function StatisticTable({ summary, locale }: { summary: PanelSummary; locale: Locale }) {
   const tr = translate(locale);
@@ -115,6 +107,8 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState<{ readonly tone: "ok" | "error"; readonly text: string } | null>(null);
+  const buildRef = useRef<SeriesComputeHandle | null>(null);
+  const buildJobId = useRef<string | null>(null);
 
   const samples = useMemo(() => sampleIndex(bundle.samples), [bundle.samples]);
   const observations = useMemo(() => bundle.observations.slice(0, MAX_OBSERVATIONS), [bundle.observations]);
@@ -161,6 +155,19 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
   const options = useMemo(() => [...measuredOptions, ...derivedOptions], [measuredOptions, derivedOptions]);
   const selectedOption = options.find((option) => option.key === parameterKey) ?? null;
 
+  function cancelBuild() {
+    buildRef.current?.cancel();
+    setBusy(false);
+  }
+
+  /**
+   * Builds the per-parameter series.
+   *
+   * Measured values come from the canonical conversion of each record. Derived
+   * values are recomputed for the whole series in the Web Worker (A12), with the
+   * synchronous engine as the fallback; the job id guards the screen, so a
+   * cancelled run cannot replace a newer one.
+   */
   async function buildSeries() {
     setBusy(true);
     setMessage(null);
@@ -176,37 +183,50 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
         return created;
       };
 
-      for (let index = 0; index < observations.length; index += 1) {
-        const observation = observations[index];
-        const sample = samples.get(observation.sampleId);
+      for (const observation of observations) {
         for (const [field, value] of Object.entries(canonicalValues(observation.measurements))) {
           if (typeof value !== "number") continue;
           bucketFor(`${MEASURED_PREFIX}${field}`).set(observation.id, value);
         }
-        const computed = computeDerived({
-          projectId: observation.projectId,
-          observationId: observation.id,
-          datasetVersion: observation.datasetVersion,
-          species: sample?.species ?? "chicken",
-          measurements: observation.measurements,
-          computedAt: observation.createdAt,
-          albumenHeightPoints: sample?.protocol.albumenHeightPoints ?? null,
-          includeInterpretations: false,
+      }
+
+      const build = startSeriesCompute({
+        observations,
+        samples,
+        onProgress: (progress) => {
+          if (buildJobId.current !== progress.jobId) return;
+          setProgress(progress.done);
+        },
+      });
+      buildRef.current = build;
+      buildJobId.current = build.jobId;
+      const outcome = await build.promise;
+      if (buildJobId.current !== outcome.jobId) return;
+      if (outcome.status === "cancelled") {
+        setMessage({ tone: "ok", text: tr("eqBatchCancelled") });
+        return;
+      }
+      if (outcome.status === "error") throw new Error(outcome.message ?? tr("eqLoadError"));
+      if (outcome.status === "fallback") {
+        setMessage({ tone: "ok", text: `${tr("eqBatchFallback")} ${outcome.message ?? ""}`.trim() });
+      } else {
+        setMessage({
+          tone: "ok",
+          text: `${tr("eqBatchOffMainThread")} · ${outcome.rowCount} ${tr("eqBatchRowCount")}`,
         });
-        for (const value of computed.derivedValues) {
+      }
+
+      for (const [observationId, values] of outcome.resultsByObservation) {
+        for (const value of values) {
           if (value.value === null) continue;
-          bucketFor(`${DERIVED_PREFIX}${value.formulaId}`).set(observation.id, value.value);
+          bucketFor(`${DERIVED_PREFIX}${value.formulaId}`).set(observationId, value.value);
           if (!meta.has(value.formulaId)) {
-            const evaluation = computed.evaluations.find((entry) => entry.formulaId === value.formulaId);
+            const provenance = formulaProvenance(value.formulaId);
             meta.set(value.formulaId, {
-              label: evaluation?.provenance.outputLabel ?? value.formulaId,
+              label: provenance?.outputLabel ?? value.formulaId,
               unit: value.unit,
             });
           }
-        }
-        if (index % 25 === 0) {
-          setProgress(index + 1);
-          await new Promise((resolve) => setTimeout(resolve, 0));
         }
       }
 
@@ -338,6 +358,11 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
           <Button variant="outline" onClick={() => void buildSeries()} disabled={busy}>
             {busy ? `${tr("eqComputing")} ${progress}/${observations.length}` : tr("eqBuildSeries")}
           </Button>
+          {busy ? (
+            <Button variant="ghost" onClick={cancelBuild}>
+              {tr("eqCancel")}
+            </Button>
+          ) : null}
           <Button onClick={summarise} disabled={!series || parameterKey.length === 0}>
             {tr("eqSummarise")}
           </Button>
@@ -443,6 +468,17 @@ export function StatsPanel({ locale, bundle }: { locale: Locale; bundle: Project
             })}
           </div>
         </div>
+      ) : null}
+
+      {series ? (
+        <ChartsSection
+          locale={locale}
+          options={options}
+          series={series}
+          observations={observations}
+          samples={samples}
+          statisticsParameterKey={parameterKey}
+        />
       ) : null}
 
       <div role="status" aria-live="polite" className="mt-3">
