@@ -1,0 +1,14 @@
+calculators-desktop	1	0.98	0.96	1
+calculators-mobile	0.78	0.98	0.96	1
+derived-desktop	1	1	0.96	1
+derived-mobile	0.99	1	0.96	1
+egg-desktop	1	1	0.96	1
+egg-mobile	0.95	1	0.96	1
+feed-workspace-desktop	0.9	0.96	0.96	1
+feed-workspace-mobile	0.92	0.96	0.96	1
+home-desktop	1	0.96	0.96	1
+home-mobile	0.93	0.96	0.96	1
+prediction-home-desktop	1	1	0.96	1
+prediction-home-mobile	0.98	1	0.96	1
+prediction-workspace-desktop	1	1	0.93	1
+prediction-workspace-mobile	0.95	1	0.93	1

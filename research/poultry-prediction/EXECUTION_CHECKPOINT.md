@@ -154,3 +154,16 @@ Evidence: `research/poultry-prediction/final-qa/`.
 - E8 corrected; independent numerical verification **72/72 PASS**.
 - Baseline leakage corrected; model ranking blocked as incomparable.
 - Remaining mandatory Phase I: Lighthouse, performance benchmarks, runtime security/advisory review, staging/rollback, full accessibility matrix, Product 003 backup/restore browser evidence; then Phase J.
+
+## Phase I/J closure attempt — candidate `571b9a4`
+
+**Status: FINAL_QA_PARTIAL.** Source complete; feature freeze active. No deploy/restart/main merge.
+
+- Instabox muse-2: typecheck/lint PASS, **239/239 unit tests**; full Chromium/Firefox/WebKit inventory **276/276 PASS**; viewport **24/24 PASS**.
+- Independent numerical verification **72/72 PASS**; E8 covariance defect fixed; baseline leakage fixed.
+- E10 browser backup/restore/reload/invalid rejection PASS. E12 targeted keyboard/dialog/reduced-motion/dark/ID/mobile PASS. GUI screenshots retained; no Computer Use tool available.
+- Lighthouse mobile/desktop raw reports retained; security headers PASS; audit: 2 moderate, 1 low, 0 high/critical.
+- Production staging build/routes/assets/headers PASS; fixture scan empty.
+- Performance partial: import 16.5/37.3 ms median/p95; audit 2.3/4.2 ms; fit 1.9/3.5 ms; 1k predictions 1.3/3.4 ms; 500 batch 3.7/4.9 ms. Worker/IndexedDB/backup timings not measured.
+- Model comparison ranking remains blocked: no common holdout identifiers/split membership.
+- Remaining: R2 hydration/disposable-profile staging, R3 rollback/user-data rehearsal, missing browser benchmarks, advisory/CSV-formula disposition, S1 attribution/L2 review.

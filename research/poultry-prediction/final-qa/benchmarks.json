@@ -1,0 +1,81 @@
+{
+  "generatedAt": "2026-12-06T07:16:52.681Z",
+  "environment": {
+    "cpu": "Instabox muse-2 4 vCPU",
+    "memoryMiB": 8192,
+    "node": "v22.23.3"
+  },
+  "sampleSize": 1000,
+  "importCsv": {
+    "medianMs": 16.509,
+    "p95Ms": 37.264,
+    "runs": [
+      37.264,
+      16.985,
+      13.178,
+      16.509,
+      13.023
+    ]
+  },
+  "audit": {
+    "medianMs": 2.298,
+    "p95Ms": 4.186,
+    "runs": [
+      4.186,
+      2.298,
+      1.336,
+      3.418,
+      1.056
+    ]
+  },
+  "fitMultipleLinear": {
+    "medianMs": 1.903,
+    "p95Ms": 3.478,
+    "runs": [
+      3.478,
+      1.306,
+      2.251,
+      1.903,
+      1.731
+    ]
+  },
+  "predict1000": {
+    "medianMs": 1.266,
+    "p95Ms": 3.424,
+    "runs": [
+      3.424,
+      1.266,
+      1.413,
+      1.133,
+      1.143
+    ]
+  },
+  "batch500": {
+    "medianMs": 3.664,
+    "p95Ms": 4.88,
+    "runs": [
+      4.88,
+      3.59,
+      3.664,
+      3.963,
+      3.182
+    ]
+  },
+  "modelSerialization": {
+    "medianMs": 0.002,
+    "p95Ms": 0.085,
+    "runs": [
+      0.085,
+      0.003,
+      0.002,
+      0.001,
+      0.002
+    ]
+  },
+  "notMeasured": {
+    "workerInitialization": "No isolated worker benchmark retained.",
+    "workerCancellation": "No isolated worker cancellation benchmark retained.",
+    "indexedDB": "Functional browser coverage retained; no repeated timing benchmark retained.",
+    "backupRestore": "Functional browser coverage retained; no repeated timing benchmark retained."
+  }
+}

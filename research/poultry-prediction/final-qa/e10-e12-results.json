@@ -1,0 +1,37 @@
+{
+  "e10": {
+    "created": {
+      "datasetUrl": "http://127.0.0.1:3100/poultry-prediction/datasets/ds-e7b402ea-7951-4f4a-a180-9191cbabc18f",
+      "backupPath": "/data/home/e10-backup.json",
+      "backupText": "Backup ready: 1 datasets, 1 models, 1 predictions."
+    },
+    "restoreText": "Restored 1 datasets, 1 models and 1 predictions atomically.",
+    "restoredDataset": true,
+    "datasetsAfterRestore": true,
+    "modelAfterRestore": true,
+    "historyAfterRestore": true,
+    "reloadModelVisible": true,
+    "invalidRejected": true,
+    "invalidLeftStoreEmpty": true
+  },
+  "e12": {
+    "dialogOpen": true,
+    "focusInDialog": {
+      "tag": "BUTTON",
+      "text": "Cancel",
+      "insideDialog": true
+    },
+    "focusAfterEscape": {
+      "tag": "BUTTON",
+      "text": "Delete"
+    },
+    "firstTab": {
+      "tag": "A",
+      "text": "Skip to content"
+    },
+    "overflow": -15,
+    "reducedMotion": true,
+    "dark": true
+  },
+  "errors": []
+}

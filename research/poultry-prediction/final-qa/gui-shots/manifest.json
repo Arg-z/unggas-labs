@@ -1,0 +1,99 @@
+{
+  "base": "http://127.0.0.1:3100",
+  "generatedAt": "2026-12-06T07:14:09.491Z",
+  "observations": [
+    {
+      "name": "01-home-desktop",
+      "url": "http://127.0.0.1:3100/",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Homepage, desktop, light"
+    },
+    {
+      "name": "02-calculators-desktop",
+      "url": "http://127.0.0.1:3100/calculators",
+      "title": "Calculator directory | UnggasLabs",
+      "note": "Product 001 calculator directory"
+    },
+    {
+      "name": "03-feed-workspace-desktop",
+      "url": "http://127.0.0.1:3100/feed-formulation/workspace",
+      "title": "Formulation workspace | UnggasLabs",
+      "note": "Product 002 formulation workspace"
+    },
+    {
+      "name": "04-prediction-datasets-empty",
+      "url": "http://127.0.0.1:3100/poultry-prediction/datasets",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Product 003 dataset directory, empty state"
+    },
+    {
+      "name": "05-prediction-dataset-detail",
+      "url": "http://127.0.0.1:3100/poultry-prediction/datasets/ds-5a5aacf0-b5bf-4a39-92e7-8c62ced54dbe",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Dataset detail after synthetic CSV import"
+    },
+    {
+      "name": "06-prediction-training-charts",
+      "url": "http://127.0.0.1:3100/poultry-prediction/workspace",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Training result with observed-vs-predicted and residual charts"
+    },
+    {
+      "name": "07-prediction-batch",
+      "url": "http://127.0.0.1:3100/poultry-prediction/workspace",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Bounded batch prediction results"
+    },
+    {
+      "name": "08-model-registry",
+      "url": "http://127.0.0.1:3100/poultry-prediction/models",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Model registry and artifact import surface"
+    },
+    {
+      "name": "09-derived-dfi-fcr",
+      "url": "http://127.0.0.1:3100/poultry-prediction/derived",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Derived DFI/CFI and FCR workspace"
+    },
+    {
+      "name": "10-egg-forecast",
+      "url": "http://127.0.0.1:3100/poultry-prediction/egg-production",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Egg production and short-horizon forecast"
+    },
+    {
+      "name": "11-prediction-history",
+      "url": "http://127.0.0.1:3100/poultry-prediction/history",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Prediction history surface"
+    },
+    {
+      "name": "12-backup",
+      "url": "http://127.0.0.1:3100/poultry-prediction/backup",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Atomic backup surface with generated backup"
+    },
+    {
+      "name": "13-home-dark",
+      "url": "http://127.0.0.1:3100/",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Homepage, desktop, dark theme"
+    },
+    {
+      "name": "14-home-indonesian",
+      "url": "http://127.0.0.1:3100/",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Homepage in Indonesian"
+    },
+    {
+      "name": "15-prediction-mobile",
+      "url": "http://127.0.0.1:3100/poultry-prediction",
+      "title": "UnggasLabs Poultry Calculator",
+      "note": "Product 003 landing at 390 px mobile width"
+    }
+  ],
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
