@@ -14,6 +14,7 @@ async function createProfile(page: Page, name = "A6 Test profile") {
 }
 
 async function openProfile(page: Page, name: string) {
+  await expect(page).toHaveURL(/\/feed-formulation\/nutrient-profiles$/);
   if (new URL(page.url()).pathname !== "/feed-formulation/nutrient-profiles") {
     await page.goto("/feed-formulation/nutrient-profiles");
   }
