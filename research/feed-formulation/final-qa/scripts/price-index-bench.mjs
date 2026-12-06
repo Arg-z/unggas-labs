@@ -12,7 +12,6 @@ const result = await p.evaluate(async () => {
   const indexes = {};
   for (const s of stores) indexes[s] = [...db.transaction(s, "readonly").objectStore(s).indexNames];
   if (!indexes.prices?.includes("ingredientId") || !indexes.prices?.includes("date")) return { error: "required prices indexes missing", version: db.version, stores, indexes };
-  const now = new Date().toISOString();
   const rows = [];
   for (let i = 0; i < 100; i++) for (let d = 0; d < 100; d++) rows.push({ id: `bench-${i}-${d}`, ingredientId: `ing-${i}`, price: 1000 + i + d, currency: "IDR", unit: "kg", date: new Date(Date.now() - d * 86400000).toISOString(), source: "bench" });
   await new Promise((res, rej) => { const tx = db.transaction("prices", "readwrite"); const st = tx.objectStore("prices"); st.clear(); rows.forEach(r => st.put(r)); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });

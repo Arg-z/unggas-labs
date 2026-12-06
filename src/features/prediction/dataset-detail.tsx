@@ -93,7 +93,8 @@ export function DatasetDetail({ datasetId, locale }: { datasetId: string; locale
         <Badge>{p(locale, "immutable")} · schema {dataset.schemaVersion}</Badge>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wider text-muted">{p(locale, "audit")}</h2>
+      <div className="mt-3 grid gap-4 md:grid-cols-3">
         <Card className="p-4"><h2 className="text-sm font-semibold">{p(locale, "counts")}</h2><dl className="mt-2 space-y-1 text-xs text-muted"><div>Observations: <strong className="text-foreground">{audit.observationCount}</strong></div><div>Sources: <strong className="text-foreground">{audit.uniqueSources}</strong></div><div>Missing: <strong className="text-foreground">{audit.missingValues}</strong></div><div>Not applicable: <strong className="text-foreground">{audit.notApplicableValues}</strong></div><div>Duplicate candidates: <strong className="text-foreground">{audit.duplicateContentCandidates}</strong></div></dl></Card>
         <Card className="p-4"><h2 className="text-sm font-semibold">{p(locale, "ageRange")}</h2><p className="mt-2 text-xs text-muted">{audit.ageMinDays ?? "—"}–{audit.ageMaxDays ?? "—"} days</p><h2 className="mt-4 text-sm font-semibold">{p(locale, "groups")}</h2><p className="mt-2 text-xs text-muted">{audit.studyCount} studies · {audit.flockCount} flocks · {audit.treatmentGroupCount} treatments · {audit.repeatedMeasurementGroups} repeated groups</p></Card>
         <Card className="p-4"><h2 className="text-sm font-semibold">{p(locale, "applicableTargets")}</h2><p className="mt-2 text-xs text-muted">{audit.applicableTargets.join(", ") || "—"}</p><h2 className="mt-4 text-sm font-semibold">{p(locale, "provenance")}</h2><p className="mt-2 text-xs text-muted">{audit.provenanceIncomplete} incomplete · licence unresolved {audit.licensingIncomplete}</p></Card>
