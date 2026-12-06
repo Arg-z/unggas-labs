@@ -199,22 +199,22 @@ def pearson(xs, ys):
 def compute_correlation(x, y, method):
     pairs = [(a, b) for a, b in zip(x, y) if a is not None and b is not None and math.isfinite(a) and math.isfinite(b)]
     res = {
-        "rowsTotal": len(x),
         "pairsUsed": len(pairs),
+        "reason": None,
         "xMissing": sum(1 for a in x if a is None),
         "yMissing": sum(1 for b in y if b is None),
         "xInvalid": sum(1 for a in x if a is not None and not math.isfinite(a)),
         "yInvalid": sum(1 for b in y if b is not None and not math.isfinite(b)),
     }
     if not pairs:
-        return {"status": "undefined", "reason": "no-observations", **res}
+        return {**res, "status": "undefined", "reason": "no-observations"}
     xs = [p[0] for p in pairs]
     ys = [p[1] for p in pairs]
     if method == "spearman":
         xs, ys = midranks(xs), midranks(ys)
     c = pearson(xs, ys)
     if c is None:
-        return {"status": "undefined", "reason": "zero-variance", **res}
+        return {**res, "status": "undefined", "reason": "zero-variance"}
     return {"status": "defined", "coefficient": c, **res}
 
 # ------------------------------------------------------------- formula bodies
@@ -264,18 +264,24 @@ def f007(m):  # rho g/L (Archimedes)
 def f008(m):  # ESA cm2, chicken only
     return ESA_A * math.pow(m["eggWeight"], ESA_B)
 
-def resolve_albumen_height(m, points):
-    readings = [m["albumenHeight"]]  # single conventional-point reading in the grid
-    if len(readings) == 1:
+def resolve_albumen_height(readings, points):
+    # Protocol rule: 1 point -> exactly one reading; 3 points -> the mean of the
+    # located readings; a contradiction is a domain error, never a guess.
+    located = [r for r in readings if r is not None and math.isfinite(r)]
+    if len(located) == 1:
         if points == 3:
             bad("domain-error", code="protocol-reading-count")
-        return readings[0]
-    if points == 1:
-        bad("domain-error", code="protocol-reading-count")
-    return sum(readings) / len(readings)
+        return located[0]
+    if len(located) > 1:
+        if points == 1:
+            bad("domain-error", code="protocol-reading-count")
+        if points == 3 and len(located) != 3:
+            bad("domain-error", code="protocol-reading-count")
+        return sum(located) / len(located)
+    bad("missing-input", inputs=["albumenHeight"])
 
-def f010(m, points):  # HU
-    h = resolve_albumen_height(m, points)
+def f010(m, readings, points):  # HU
+    h = resolve_albumen_height(readings, points)
     w = m["eggWeight"]
     if h <= 0:
         bad("domain-error", code="log-domain")
@@ -284,8 +290,8 @@ def f010(m, points):  # HU
         bad("domain-error", code="log-domain")
     return PERCENT * math.log10(arg)
 
-def f012(m, points):  # AI %
-    h = resolve_albumen_height(m, points)
+def f012(m, readings, points):  # AI %
+    h = resolve_albumen_height(readings, points)
     mean_dim = (m["albumenLength"] + m["albumenWidth"]) / 2.0
     if h <= 0:
         bad("domain-error", code="non-positive-input")
@@ -374,6 +380,11 @@ def evaluate_formula(fid, rec):
     m = dict(inp["measurements"])  # scalar canonical values present
     points = inp.get("albumenHeightPoints", 3)
     variant = rec["caseId"].split(":", 1)[1]
+    # Albumen height: the dump carries located readings under the 3-point
+    # protocol, else the single conventional-point scalar.
+    height_readings = inp.get("albumenHeightReadings") or (
+        [m["albumenHeight"]] if "albumenHeight" in m else []
+    )
 
     body_codes = []
     value = None
@@ -444,16 +455,18 @@ def evaluate_formula(fid, rec):
         elif fid == "EQ-F-010":
             if "albumenHeight" not in m:
                 bad("missing-input", inputs=["albumenHeight"])
+            if not height_readings:
+                bad("missing-input", inputs=["albumenHeight"])
             # protocol resolution happens first in the batch contract
-            resolve_albumen_height(m, points)
+            resolve_albumen_height(height_readings, points)
             if "eggWeight" not in m:
                 bad("missing-input", inputs=["eggWeight"])
-            value = f010(m, points)
+            value = f010(m, height_readings, points)
         elif fid == "EQ-F-012":
-            if "albumenHeight" not in m:
+            if not height_readings:
                 bad("missing-input", inputs=["albumenHeight"])
-            resolve_albumen_height(m, points)
-            need("albumenLength", "albumenWidth"); value = f012(m, points)
+            resolve_albumen_height(height_readings, points)
+            need("albumenLength", "albumenWidth"); value = f012(m, height_readings, points)
         elif fid == "EQ-F-013":
             need("yolkHeight", "yolkDiameter"); value = f013(m)
         elif fid == "EQ-F-014":
@@ -485,11 +498,11 @@ def evaluate_formula(fid, rec):
             # HU comes from EQ-F-010 under the same protocol rule. The dump's
             # interpretation-branch inputs omit albumenHeightPoints; recover it
             # from the caseId contract (single-point variant -> 1, else 3).
-            if "albumenHeight" not in m:
+            if not height_readings:
                 bad("missing-input", inputs=["albumenHeight"])
             hu_points = 1 if variant == "single-point-albumen" else points
             try:
-                hu = f010(m, hu_points)
+                hu = f010(m, height_readings, hu_points)
             except Unstable:
                 bad("missing-input", inputs=["albumenHeight"])
             _, label = usda_hu_band(hu)
@@ -659,7 +672,7 @@ def main():
         exp = compute_correlation(x, y, method)
         act = rec["output"]
         case = rec["caseId"]
-        for k in ("rowsTotal", "pairsUsed", "xMissing", "yMissing", "xInvalid", "yInvalid"):
+        for k in ("pairsUsed", "xMissing", "yMissing", "xInvalid", "yInvalid", "reason"):
             corr_agg["checks"] += 1
             if exp[k] == act[k]:
                 corr_agg["passed"] += 1

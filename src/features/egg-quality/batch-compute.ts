@@ -6,6 +6,7 @@ import {
   startBatchCompute,
   type BatchComputeHandle,
   type BatchProgressEvent,
+  type BatchWorkerLike,
 } from "@/lib/egg-quality/worker-client";
 
 /**
@@ -93,7 +94,17 @@ export function startSeriesCompute(options: SeriesComputeOptions): SeriesCompute
 
   let started: BatchComputeHandle;
   try {
-    started = startBatchCompute(inputs, { onProgress: options.onProgress });
+    started = startBatchCompute(inputs, {
+      onProgress: options.onProgress,
+      // The literal `new Worker(new URL(...))` must live in this client module:
+      // Turbopack only emits a compiled worker chunk when it sees the pattern
+      // statically here. Routing it through a lib helper shipped the worker
+      // source as an inert media asset in production builds (A12 defect).
+      createWorker: () =>
+        new Worker(new URL("../../workers/egg-quality.worker.ts", import.meta.url), {
+          type: "module",
+        }) as unknown as BatchWorkerLike,
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : "The batch worker could not start.";
     return {

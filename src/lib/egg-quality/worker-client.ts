@@ -35,6 +35,16 @@ export interface BatchProgressEvent {
 export interface BatchComputeOptions {
   readonly onProgress?: (progress: BatchProgressEvent) => void;
   readonly signal?: AbortSignal;
+  /**
+   * Production callers pass a factory whose body is the literal
+   * `new Worker(new URL("../../workers/egg-quality.worker.ts", import.meta.url), { type: "module" })`
+   * written in a client module (e.g. src/features/egg-quality/batch-compute.ts).
+   * Turbopack only emits a compiled worker chunk when it sees that literal
+   * statically in a client module; constructing the URL in this lib file alone
+   * made the production build ship the worker source as an inert media asset.
+   * When omitted, this module falls back to the same literal expression here.
+   */
+  readonly createWorker?: () => BatchWorkerLike;
 }
 
 export interface BatchComputeHandle {
@@ -153,6 +163,10 @@ export function startBatchCompute(
       activeWorker = workerFactory(new URL("../../workers/egg-quality.worker.ts", import.meta.url), {
         type: "module",
       });
+    } else if (options.createWorker) {
+      // Production path from client modules: the literal `new Worker(new URL(...))`
+      // lives in the caller so the bundler emits a real worker chunk.
+      activeWorker = options.createWorker();
     } else {
       if (typeof Worker === "undefined") {
         throw new Error("Web Workers are unavailable here; batch computation needs a browser worker.");
