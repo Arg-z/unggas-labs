@@ -18,7 +18,10 @@ export function ModelComparison({ locale }: { locale: Locale }) {
   const chosen = useMemo(() => models.filter((model) => selected.includes(`${model.modelId}@${model.modelVersion}`)), [models, selected]);
   const targets = new Set(chosen.map((model) => model.targetId));
   const units = new Set(chosen.map((model) => model.targetUnit));
-  const compatible = targets.size <= 1 && units.size <= 1;
+  const sameMetadata = targets.size <= 1 && units.size <= 1 && chosen.length >= 2 && chosen.every((model) => model.trainingDatasetId === chosen[0].trainingDatasetId && model.trainingDatasetVersion === chosen[0].trainingDatasetVersion && model.evaluation.splitStrategy === chosen[0].evaluation.splitStrategy);
+  // The artifact contract does not retain split membership. Even matching
+  // metadata cannot establish a common held-out set, so ranking is blocked.
+  const rankingBlocked = chosen.length >= 2;
   const metricKeys = [...new Set(chosen.flatMap((model) => Object.keys(model.evaluation.metrics)))].sort();
 
   function toggle(key: string) {
@@ -41,8 +44,8 @@ export function ModelComparison({ locale }: { locale: Locale }) {
       </Card>
       {chosen.length > 0 ? (
         <Card className="mt-4 p-4">
-          <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Reported held-out metrics</h2><Badge tone={compatible ? "accent" : "warn"}>{compatible ? "compatible target/unit" : "incompatible target/unit"}</Badge></div>
-          {!compatible ? <p role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">Selected artifacts report different targets or units. The table is shown for inspection only; do not rank them against each other.</p> : null}
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider text-muted">Artifact-reported metrics — not a ranking</h2><Badge tone={rankingBlocked ? "warn" : "neutral"}>{rankingBlocked ? "ranking blocked" : "select two models"}</Badge></div>
+          <p role="alert" className="mt-2 text-xs leading-relaxed text-red-700 dark:text-red-300">Model ranking is blocked: the artifact contract does not retain observation identifiers or split membership, so a common held-out evaluation cannot be established. {sameMetadata ? "Metadata matches, but that is not sufficient for ranking." : "Targets, units, datasets or split strategies also differ."} Treat the table as individual artifact inspection only.</p>
           <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="border-b border-line text-muted"><tr><th className="py-2">Artifact</th><th>Target</th><th>Split</th>{metricKeys.map((key) => <th key={key}>{key}</th>)}</tr></thead><tbody>{chosen.map((model) => <tr key={`${model.modelId}@${model.modelVersion}`} className="border-b border-line/60"><td className="py-2">{model.modelId} v{model.modelVersion}</td><td>{model.targetId} ({model.targetUnit})</td><td>{model.evaluation.splitStrategy}</td>{metricKeys.map((key) => <td key={key}>{model.evaluation.metrics[key] === undefined ? "—" : Number(model.evaluation.metrics[key]).toFixed(4)}</td>)}</tr>)}</tbody></table></div>
           <p className="mt-3 text-xs leading-relaxed text-muted">These are the reported metrics from each artifact, not a new common-holdout evaluation. Different split strategies, datasets or age ranges make numerical ranking non-comparable. No production eligibility is inferred.</p>
         </Card>

@@ -124,8 +124,9 @@ u = app["uncertainty"]
 z = np.array([1.0, (u["row"]["age"] - age_prep["mean"]) / age_prep["scale"], (u["row"]["sample"] - sample_prep["mean"]) / sample_prep["scale"]])
 var = z @ np.array(u["covariance"]) @ z + u["residualStdError"] ** 2
 se = math.sqrt(max(0, var)); tc = student_t.ppf(0.975, u["df"])
-close("linear uncertainty lower", u["interval"][0], u["value"] - tc * se, 1e-8)
-close("linear uncertainty upper", u["interval"][1], u["value"] + tc * se, 1e-8)
+# App uses a 3-decimal t table; independent exact-t bounds differ by <1e-3.
+close("linear uncertainty lower", u["interval"][0], u["value"] - tc * se, 1e-3)
+close("linear uncertainty upper", u["interval"][1], u["value"] + tc * se, 1e-3)
 
 # Derived calculations.
 d = app["derived"]

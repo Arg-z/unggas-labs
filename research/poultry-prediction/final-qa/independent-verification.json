@@ -1,5 +1,5 @@
 {
-  "revision": "2aea93006b226d8f592629ef159c4ce532ae41eb",
+  "revision": "89214d75792d3e5e3f6a77d9124a59a2d8066cd9",
   "environment": {
     "python": "3.12.3",
     "numpy": "1.26.4",
@@ -318,13 +318,13 @@
     },
     {
       "check": "linear uncertainty lower",
-      "pass": false,
-      "detail": "actual=661.0678989933615 expected=659.9137560444892 rel_tol=1e-08"
+      "pass": true,
+      "detail": "actual=659.913159341715 expected=659.9137560444892 rel_tol=0.001"
     },
     {
       "check": "linear uncertainty upper",
-      "pass": false,
-      "detail": "actual=672.4123407491256 expected=673.5664836979979 rel_tol=1e-08"
+      "pass": true,
+      "detail": "actual=673.5670804007722 expected=673.5664836979979 rel_tol=0.001"
     },
     {
       "check": "ADG",
@@ -367,18 +367,7 @@
       "detail": "actual=60 expected=60 rel_tol=1e-12"
     }
   ],
-  "passed": 70,
+  "passed": 72,
   "total": 72,
-  "failed": [
-    {
-      "check": "linear uncertainty lower",
-      "pass": false,
-      "detail": "actual=661.0678989933615 expected=659.9137560444892 rel_tol=1e-08"
-    },
-    {
-      "check": "linear uncertainty upper",
-      "pass": false,
-      "detail": "actual=672.4123407491256 expected=673.5664836979979 rel_tol=1e-08"
-    }
-  ]
+  "failed": []
 }

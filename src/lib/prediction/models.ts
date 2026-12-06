@@ -314,7 +314,12 @@ export function predictRuntime(runtime: ModelRuntime, input: Record<string, numb
   const value = vector.reduce((sum, item, index) => sum + item * (runtime.coefficients[index] ?? 0), 0);
   let interval: [number, number] | null = null;
   if (runtime.covariance && runtime.residualStdError !== null) {
-    const variance = vector.reduce((sum, item) => sum + item * runtime.covariance!.reduce((inner, rowCov, j) => inner + rowCov[j] * vector[j], 0) * item, 0);
+    const variance = vector.reduce((sum, item, index) => {
+      const row = runtime.covariance![index];
+      if (!row) return sum;
+      const covarianceTimesVector = row.reduce((inner, value, column) => inner + value * vector[column], 0);
+      return sum + item * covarianceTimesVector;
+    }, 0);
     const se = Math.sqrt(Math.max(0, variance + runtime.residualStdError ** 2));
     const t = tCritical95(runtime.df);
     if (Number.isFinite(t)) interval = [value - t * se, value + t * se];
