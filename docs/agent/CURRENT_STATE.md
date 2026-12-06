@@ -54,14 +54,16 @@ Working trees are clean at `7e233c4` on both hosts.
 
 ### Storage, measured on `muse-2`
 
-| Mount | Before | After | Delta |
+| Mount | Before | After (end of mission) | Delta |
 |---|---|---|---|
-| `/data` (20 GiB) | 6.52 GiB free | **7.70 GiB free** | +1.18 GiB |
+| `/data` (20 GiB) | 6.52 GiB free | **7.19 GiB free** | +0.67 GiB |
 | `/` (16 GiB) | 7.01 GiB free | **9.46 GiB free** | +2.45 GiB |
 | `/tmp` (tmpfs) | 1.17 GiB used | **8 MB used** | +1.17 GiB |
 
-Total reclaimed ≈ **4.8 GiB** across all mounts; `/data` alone now holds 7.70 GiB of free testing
-space, above the 5 GiB target.
+Total reclaimed ≈ **4.3 GiB** across all mounts. Immediately after reclamation `/data` held 7.70 GiB
+free; it read 7.19 GiB at the end of the mission because unrelated agent-runtime activity on the
+sandbox (`.hermes`, `.cache`) grew by roughly 0.5 GiB during the session. Either way `/data` is above
+the 5 GiB target, and the reclamation itself removed no project artifact that was not reproducible.
 
 Two caveats worth keeping:
 
@@ -79,6 +81,33 @@ all Playwright browser engines, the scientific virtual environment, committed QA
 Preservation bundle for the pre-sync working trees:
 `/data/home/preserved/pre-infra-sync-20261206/` — full snapshot tarball, tracked patch, untracked
 list, status files, and a recovered CI harness config.
+
+**What was removed and why.** Every item below was either a cache, a rebuildable build output, or a
+checkout whose commit is on `origin`. Nothing unique to this project was lost.
+
+| Removed | Size | Why it was disposable |
+|---|---|---|
+| `/var/cache/apt` | 717 MiB | Downloaded `.deb` cache; `apt-get clean` |
+| `/var/tmp/ul-test-20261205` | 811 MiB | Stale staging clone at `355467d`, present on `origin` |
+| `/var/tmp/ul/{node_modules,.next,.next-e2e}` | 953 MiB | Dependencies and builds of a scratch copy; source and reports kept |
+| `/var/tmp/pnpm-store`, `/var/tmp/.pnpm-store`, `/tmp/.pnpm-store` | ~1.9 GiB (hardlinked) | Duplicate package stores; the canonical store at `~/.local/share/pnpm/store` was kept |
+| `/tmp/qa` | 937 MiB (288 MiB incremental) | Stale QA clone at `4250647`, present on `origin`; its two logs were harvested first |
+| `/tmp/prev` | 795 MiB | Git worktree at `2aea930` used for the R3 rollback fixture; the commit is on `origin` |
+| `/tmp/node-compile-cache`, `/tmp/bench-profile`, `/tmp/r2-profile` | ~108 MiB | Compiler cache and throwaway browser profiles |
+| `/data/home/.npm/_npx`, `_prebuilds`, remainder | ~422 MiB | npm cache; `npm cache clean --force` |
+| `/data/home/.cache/{pip,node-gyp,pnpm}` | ~512 MiB | Package-manager caches, all re-downloadable |
+| `/data/home/unggas-p3/.next-prod` | 142 MiB | Staging build of the server that was stopped |
+| `/data/home/unggas-labs/.next-dev` | 131 MiB | Development build cache |
+
+The rollback fixture is cheap to recreate when a future rehearsal needs it:
+
+```bash
+cd /data/home/unggas-labs
+git worktree add /tmp/prev 2aea930
+cd /tmp/prev && pnpm install --frozen-lockfile && NEXT_DIST_DIR=.next-prev pnpm build
+```
+
+Sizes above are per-item `du` values; pnpm hardlinks mean the sum exceeds the measured `df` delta.
 
 ### Processes
 
@@ -109,5 +138,6 @@ list, status files, and a recovered CI harness config.
 3. Dependency advisories accepted as residual risk: 2 moderate (`uuid`, `glob` via `exceljs`),
    1 low (`katex`).
 4. The InstaBox Git identity is unset, by design; configure it on first use.
-5. `/data` has 7.70 GiB free. Comfortable for this project; not generous if several Playwright
-   projects and production builds run concurrently.
+5. `/data` has 7.19 GiB free at the end of the mission and about 0.5 GiB of that is routinely
+   re-consumed by the sandbox's own agent runtime. Comfortable for this project; not generous if
+   several Playwright projects and production builds run concurrently.
