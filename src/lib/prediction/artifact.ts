@@ -38,7 +38,7 @@ export async function verifyModelArtifact(artifact: ModelArtifact): Promise<Arti
   return { valid: errors.length === 0, actual: artifact.artifactHash, expected, errors };
 }
 
-export async function importModelArtifact(text: string): Promise<{ artifact: ModelArtifact; integrity: ArtifactIntegrityResult }> {
+export async function importModelArtifact(text: string): Promise<{ artifact: ModelArtifact; integrity: ArtifactIntegrityResult; warnings: string[] }> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -46,11 +46,30 @@ export async function importModelArtifact(text: string): Promise<{ artifact: Mod
     throw new Error("Model artifact JSON is malformed.");
   }
   assertSafeJson(parsed);
-  const artifact = modelArtifactSchema.parse(parsed);
+  const normalized = normalizeImportedClaims(parsed);
+  const artifact = modelArtifactSchema.parse(normalized.value);
   const integrity = await verifyModelArtifact(artifact);
   if (!integrity.valid) throw new Error(`Model artifact integrity check failed: ${integrity.errors.join(" ")}`);
   await saveModelArtifact(artifact);
-  return { artifact, integrity };
+  return { artifact, integrity, warnings: normalized.warnings };
+}
+
+/**
+ * A JSON file cannot carry a review record by itself. Imported artifacts without
+ * a review are downgraded to user_fitted and cannot remain production-eligible.
+ */
+function normalizeImportedClaims(value: unknown): { value: unknown; warnings: string[] } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { value, warnings: [] };
+  const clone = { ...(value as Record<string, unknown>) };
+  const warnings: string[] = [];
+  if (!clone.review) {
+    if (clone.productionEligible === true) { clone.productionEligible = false; warnings.push("Imported production eligibility was removed: no review record is present."); }
+    if (clone.scientificStatus !== "user_fitted" && clone.scientificStatus !== "synthetic_demo") {
+      clone.scientificStatus = "user_fitted";
+      warnings.push("Imported scientific status was normalized to user_fitted: no review record is present.");
+    }
+  }
+  return { value: clone, warnings };
 }
 
 export function artifactFile(artifact: ModelArtifact): string {

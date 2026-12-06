@@ -77,6 +77,26 @@ export function ResidualChart({ diagnostics }: { diagnostics: DiagnosticsResult 
   );
 }
 
+export function ForecastChart({ history, forecast }: { history: { day: number; value: number }[]; forecast: { day: number; value: number; lower: number | null; upper: number | null }[] }) {
+  if (history.length === 0 || forecast.length === 0) return <p className="text-xs text-muted">No forecast points to chart.</p>;
+  const xDomain = extent([...history.map((row) => row.day), ...forecast.map((row) => row.day)]);
+  const yDomain = extent([...history.map((row) => row.value), ...forecast.flatMap((row) => [row.value, row.lower ?? row.value, row.upper ?? row.value])]);
+  const historyLine = history.map((row, index) => `${index === 0 ? "M" : "L"} ${scale(row.day, xDomain, W)} ${scale(row.value, yDomain, H)}`).join(" ");
+  const forecastLine = forecast.map((row, index) => `${index === 0 ? "M" : "L"} ${scale(row.day, xDomain, W)} ${scale(row.value, yDomain, H)}`).join(" ");
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Historical series and short-horizon forecast" className="w-full">
+        <Axes xLabel="Day" yLabel="Value" />
+        <path d={historyLine} className="fill-none stroke-muted" strokeWidth={2} />
+        <path d={forecastLine} className="fill-none stroke-accent" strokeWidth={2} strokeDasharray="6 4" />
+        {history.map((row) => <circle key={`h-${row.day}`} cx={scale(row.day, xDomain, W)} cy={scale(row.value, yDomain, H)} r={2.5} className="fill-muted" />)}
+        {forecast.map((row) => <circle key={`f-${row.day}`} cx={scale(row.day, xDomain, W)} cy={scale(row.value, yDomain, H)} r={3} className="fill-accent" />)}
+      </svg>
+      <figcaption className="mt-2 text-xs text-muted">Solid: historical observations. Dashed: forecast. Circles after the last observed day are forecasts, not observations.</figcaption>
+    </figure>
+  );
+}
+
 export function GrowthCurveChart({ runtime, diagnostics }: { runtime: ModelRuntime; diagnostics: DiagnosticsResult }) {
   const curve = useMemo(() => sampleCurve(runtime), [runtime]);
   if (curve.length === 0) return <p className="text-xs text-muted">No curve range to chart.</p>;

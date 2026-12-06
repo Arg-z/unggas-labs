@@ -288,3 +288,59 @@ export async function deletePrediction(id: string): Promise<void> {
 export function buildAuditForObservations(observations: Observation[]): DatasetAudit {
   return auditObservations(observations);
 }
+
+export interface StoredModelArtifact extends ModelArtifact {
+  key: string;
+}
+
+export interface PredictionBackupData {
+  datasets: DatasetMetadata[];
+  versions: StoredDatasetVersion[];
+  observations: StoredObservation[];
+  audits: StoredAudit[];
+  imports: ImportRecord[];
+  models: StoredModelArtifact[];
+  predictions: PredictionHistoryRecord[];
+}
+
+export async function exportPredictionData(): Promise<PredictionBackupData> {
+  const db = await openDb();
+  const store = (name: string) => requestToPromise(db.transaction(name, "readonly").objectStore(name).getAll());
+  const [datasets, versions, observations, audits, imports, models, predictions] = await Promise.all([
+    store("datasets"), store("datasetVersions"), store("observations"), store("audits"), store("imports"), store("models"), store("predictions"),
+  ]);
+  return {
+    datasets: datasets as DatasetMetadata[],
+    versions: versions as StoredDatasetVersion[],
+    observations: observations as StoredObservation[],
+    audits: audits as StoredAudit[],
+    imports: imports as ImportRecord[],
+    models: models as StoredModelArtifact[],
+    predictions: predictions as PredictionHistoryRecord[],
+  };
+}
+
+/**
+ * Restores a complete backup into an empty prediction store in one transaction.
+ * Refusing non-empty stores avoids partial merges and accidental overwrites.
+ */
+export async function restorePredictionData(data: PredictionBackupData): Promise<void> {
+  const db = await openDb();
+  const names = ["datasets", "datasetVersions", "observations", "audits", "imports", "models", "predictions"] as const;
+  const transaction = db.transaction(names, "readwrite");
+  const done = transactionOutcome(transaction, "Restore prediction backup");
+  try {
+    const counts = await Promise.all(names.map((name) => requestToPromise(transaction.objectStore(name).count())));
+    if (counts.some((count) => count > 0)) throw new Error("Restore requires an empty prediction store. Export and clear existing data first.");
+    for (const name of names) {
+      const store = transaction.objectStore(name);
+      const rows = data[name === "datasetVersions" ? "versions" : name] as unknown[];
+      for (const row of rows) store.put(row);
+    }
+    await done;
+  } catch (error) {
+    try { transaction.abort(); } catch { /* outcome carries the real state */ }
+    await done.catch(() => undefined);
+    throw error instanceof Error ? error : new Error("Prediction backup could not be restored.");
+  }
+}

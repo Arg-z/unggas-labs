@@ -91,6 +91,9 @@ export async function trainPredictionModel(observations: Observation[], request:
   try {
     const target = TARGETS[request.targetId];
     if (!target) return { status: "invalid", message: "Unknown prediction target.", diagnostics: [], durationMs: performance.now() - started };
+    if (["decision_tree", "random_forest", "richards"].includes(String(request.family))) {
+      return { status: "invalid", message: `${request.family} is deferred by the Phase C model-family disposition and is not implemented.`, diagnostics: [], durationMs: performance.now() - started };
+    }
     if (target.derivedFrom.length > 0) return { status: "invalid", message: `${request.targetId} is a derived target and cannot be trained directly.`, diagnostics: [target.limitations.join(" ")], durationMs: performance.now() - started };
     if (!modelFamilyAllowed(request.targetId, request.family)) return { status: "invalid", message: `Model family ${request.family} is not registered for ${request.targetId}.`, diagnostics: [], durationMs: performance.now() - started };
     if (request.features.length === 0) return { status: "invalid", message: "Select at least one input feature.", diagnostics: [], durationMs: performance.now() - started };
