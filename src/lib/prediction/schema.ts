@@ -175,6 +175,7 @@ export const trainingConfigSchema = z
     groupField: z.string().trim().max(80).nullable(),
     timeField: z.string().trim().max(80).nullable(),
     splitStrategy: z.enum(["group", "temporal", "random_independent"]),
+    independenceAttested: z.boolean().optional(),
     allocation: allocationSchema,
     preprocessing: z.object({
       numeric: z.enum(["none", "median_impute", "mean_impute", "standardize"]),
@@ -202,8 +203,8 @@ export const trainingConfigSchema = z
     if (config.splitStrategy === "temporal" && !config.timeField) {
       ctx.addIssue({ code: "custom", path: ["timeField"], message: "Temporal splitting requires a time field." });
     }
-    if (config.splitStrategy === "random_independent" && !config.groupField && !config.timeField) {
-      ctx.addIssue({ code: "custom", path: ["splitStrategy"], message: "Random splitting requires documented independence or a group/time field." });
+    if (config.splitStrategy === "random_independent" && config.independenceAttested !== true) {
+      ctx.addIssue({ code: "custom", path: ["splitStrategy"], message: "Random splitting requires explicit independence attestation." });
     }
   });
 
@@ -260,6 +261,7 @@ export const modelArtifactSchema = z
       .nullable(),
     artifactHash: z.string().trim().min(1).max(160),
     softwareVersion: z.string().trim().min(1).max(80),
+    runtime: z.record(z.string(), z.string()).default({}),
   })
   .superRefine((artifact, ctx) => {
     if (artifact.ageRangeDays[1] <= artifact.ageRangeDays[0]) {
