@@ -44,7 +44,7 @@ test.describe("persistence and interchange", () => {
     await page.getByLabel("Name (English)").fill("JSON Roundtrip");
     await page.getByLabel("Price per kg (IDR)").fill("900");
     await page.getByLabel("CP (%)").fill("18");
-    await page.getByRole("button", { name: "Save custom ingredient" }).click();
+    await page.getByRole("button", { name: "Add custom ingredient" }).click();
     await expect(page.getByText("JSON Roundtrip").first()).toBeVisible();
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export custom JSON" }).click();
@@ -54,6 +54,7 @@ test.describe("persistence and interchange", () => {
     expect(json.ingredients[0].nutrients.cp).toBe(18);
     const row = page.locator("tr", { hasText: "JSON Roundtrip" });
     await row.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete ingredient" }).click();
     await expect(page.getByText("JSON Roundtrip")).toHaveCount(0);
     await page.getByLabel("Import ingredient JSON").setInputFiles({ name: "ingredients.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(json)) });
     await expect(page.getByText("JSON Roundtrip").first()).toBeVisible();
@@ -75,7 +76,7 @@ test.describe("persistence and interchange", () => {
     await expect(page.getByText(/New Broiler starter/).first()).toBeVisible();
     const json = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open("unggaslabs-feed", 2);
+        const request = indexedDB.open("unggaslabs-feed");
         request.onerror = () => reject(request.error);
         request.onsuccess = () => resolve(request.result);
       });
@@ -88,8 +89,8 @@ test.describe("persistence and interchange", () => {
     });
     expect(json.schemaVersion).toBe("unggaslabs.formulation/1.0.0");
 
-    page.on("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: /^Delete$/ }).first().click();
+    await page.getByRole("button", { name: "Delete formulation" }).click();
     await page.getByLabel("Import formulation JSON").setInputFiles({ name: "formulation.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(json)) });
     await expect(page.getByText(/imported historical/).first()).toBeVisible();
 

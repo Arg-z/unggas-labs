@@ -57,7 +57,7 @@ test.describe("custom nutrient profile management", () => {
 
     await openProfile(page, "A6 Edited profile (copy)");
     await page.getByRole("button", { name: "Delete" }).click();
-    await page.getByRole("button", { name: "Confirm delete" }).click();
+    await page.getByRole("button", { name: "Delete profile" }).click();
     await expect(page.getByText(/A6 Edited profile \(copy\)/)).toHaveCount(0);
   });
 
@@ -77,7 +77,7 @@ test.describe("custom nutrient profile management", () => {
     expect(json.verificationStatus).toBe("USER_PROVIDED");
 
     await page.getByRole("button", { name: "Delete" }).click();
-    await page.getByRole("button", { name: "Confirm delete" }).click();
+    await page.getByRole("button", { name: "Delete profile" }).click();
     await expect(page.getByText("A6 Roundtrip profile")).toHaveCount(0);
 
     await page.getByLabel("Import profile JSON").setInputFiles({ name: "profile.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(json)) });

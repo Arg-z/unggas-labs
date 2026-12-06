@@ -9,7 +9,7 @@ async function disableConstraints(page: Page) {
 async function readHistory(page: Page): Promise<Record<string, unknown>[]> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("unggaslabs-feed", 2);
+      const request = indexedDB.open("unggaslabs-feed");
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });

@@ -16,7 +16,7 @@ type StoredFormulation = {
 async function formulations(page: Page): Promise<StoredFormulation[]> {
   return page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("unggaslabs-feed", 2);
+      const request = indexedDB.open("unggaslabs-feed");
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });
@@ -48,8 +48,8 @@ test("formulation JSON downloads through the UI and re-imports as historical, un
   expect(exported.schemaVersion).toBe("unggaslabs.formulation/1.0.0");
   expect(exported.registryVersion).toBe("2.0.0");
 
-  page.on("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: /^Delete$/ }).first().click();
+  await page.getByRole("button", { name: "Delete formulation" }).click();
   await expect(page.getByText(/Formulation deleted/)).toBeVisible();
 
   await page.getByLabel("Import formulation JSON").setInputFiles({
