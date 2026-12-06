@@ -12,6 +12,7 @@ const NAV: { href: string; key: Parameters<typeof t>[1] }[] = [
   { href: "/calculators", key: "navCalculators" },
   { href: "/feed-formulation", key: "navFeedFormulation" },
   { href: "/poultry-prediction", key: "navPrediction" },
+  { href: "/egg-quality", key: "navEggQuality" },
   { href: "/methodology", key: "navMethodology" },
   { href: "/references", key: "navReferences" },
   { href: "/documentation", key: "navDocs" },
