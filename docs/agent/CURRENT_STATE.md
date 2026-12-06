@@ -60,6 +60,16 @@ resolution are in `.vibe/`, described in `MULTI_AGENT_ARCHITECTURE.md` and `MODE
   schema; `vibe --worktree` is the available restricted workspace.
 - **Before use:** the folder must be trusted, otherwise `.vibe/` is ignored and sessions fall back
   to the `default` agent.
+- **Owner acceptance (2026-12-06):** the native multi-agent architecture is **accepted**. All eight
+  agent roles and all four verified model assignments are retained; `max_concurrent_subagents = 3`.
+  The security guard (`outside_workdir` deny on writes/edits, bash sensitive patterns, the strict
+  `pre_tool` guard hook) is enabled and stays on. The residual permission limitation (per-agent tool
+  lists unenforced; subagents can write inside the workdir; principal diff review mandatory) is
+  **explicitly accepted by the owner for controlled development**. OS-level isolation is **deferred** —
+  no OS permission changes or process isolation. High-risk operations (production paths, deploys,
+  restarts, pushes) require explicit owner approval every time. AWS Lightsail remains development +
+  production only; InstaBox `muse-2` remains the exclusive testing environment via the REST-backed
+  `instabox` CLI.
 
 ## Infrastructure
 
