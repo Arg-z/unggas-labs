@@ -232,6 +232,12 @@ export async function saveModelArtifact(artifact: ModelArtifact): Promise<void> 
   await done;
 }
 
+export async function getModelArtifact(key: string): Promise<ModelArtifact | null> {
+  const db = await openDb();
+  const row = await requestToPromise(db.transaction("models", "readonly").objectStore("models").get(key));
+  return (row as ModelArtifact | undefined) ?? null;
+}
+
 export async function listModelArtifacts(): Promise<ModelArtifact[]> {
   const db = await openDb();
   const rows = (await requestToPromise(db.transaction("models", "readonly").objectStore("models").getAll())) as (ModelArtifact & { key?: string })[];
