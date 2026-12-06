@@ -68,15 +68,11 @@ async function addTreatment(page: Page, label: string, unitLabel: string): Promi
   await expect(page.locator("#eq-groups").getByText(label, { exact: true })).toBeVisible();
 }
 
-/**
- * Adds one sample through the sample panel. Protocol: single-point albumen
- * height (so a single located reading is valid) and the default three
- * thickness sites.
- */
+/** Adds one sample; protocol: single-point albumen height, default three thickness sites. */
 async function addSample(
   page: Page,
   label: string,
-  options: { flock?: string; treatment?: string } = {},
+  options: { flock?: string; treatment?: string; species?: string } = {},
 ): Promise<void> {
   const panel = page.locator("#eq-samples");
   // The form stays open after a save (the toggle then reads "Cancel"); open it
@@ -84,6 +80,7 @@ async function addSample(
   const toggle = panel.getByRole("button", { name: /New sample|Cancel/ });
   if ((await toggle.innerText()).trim() === "New sample") await toggle.click();
   await page.getByLabel("Sample label", { exact: true }).fill(label);
+  if (options.species) await page.getByLabel("Applicable species").selectOption({ label: options.species });
   if (options.flock) await page.getByLabel("Flock", { exact: true }).selectOption({ label: options.flock });
   if (options.treatment) {
     await page.getByLabel("Treatment", { exact: true }).selectOption({ label: options.treatment });
@@ -621,4 +618,56 @@ test("Product 001-003 pages still load with HTTP 200", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.goto("/poultry-prediction/workspace");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+// --------------------------------------------- 11. species gate + viewport matrix
+
+test("quail observations refuse USDA interpretations and never show a grade", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.clock.setFixedTime(FIXED_NOW);
+  await createProject(page);
+  await addSample(page, SAMPLE_A, { species: "Japanese quail" });
+  await selectSampleForEntry(page, SAMPLE_A);
+  await enterBaseEggObservation(page);
+
+  const results = page.locator("#eq-results");
+  await results.getByRole("button", { name: "Compute derived values" }).click();
+
+  // Species scope is a hard gate: the USDA interpretation body is replaced by
+  // the refusal, the scope warning names the outside-scope computation, and no
+  // grade band may be attached to a non-chicken sample.
+  await expect(results.getByText("Not computed for this species").first()).toBeVisible();
+  await expect(results.getByText(/USDA interpretation is available for chicken only/).first()).toBeVisible();
+  await expect(results.getByText(/Computed outside the validated species scope/).first()).toBeVisible();
+  await expect(results.getByText(/firm \(AA\)|AA grade/)).toHaveCount(0);
+});
+
+test("every egg-quality route holds the page-level overflow bound at five widths", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.clock.setFixedTime(FIXED_NOW);
+  await createProject(page);
+  await addSample(page, SAMPLE_A);
+  await selectSampleForEntry(page, SAMPLE_A);
+  await enterBaseEggObservation(page);
+  await page.getByRole("link", { name: "Report" }).click();
+  await expect(page.getByRole("heading", { name: "Egg quality report" })).toBeVisible();
+  const reportUrl = page.url();
+
+  const routes = [
+    "/egg-quality",
+    "/egg-quality/projects",
+    reportUrl.replace(/\/report$/, ""), // workspace
+    reportUrl,
+    "/egg-quality/backup",
+    "/egg-quality/limitations",
+  ];
+  for (const width of [320, 375, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of routes) {
+      await goto(page, path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, `${path} at ${width}px`).toBeLessThanOrEqual(1);
+    }
+  }
 });

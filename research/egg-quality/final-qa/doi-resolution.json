@@ -1,0 +1,31 @@
+{
+  "task": "C3 DOI resolution",
+  "date": "2026-12-06",
+  "host": "muse-2",
+  "method": "curl -sIL -o /dev/null -m 20 -w '%{http_code} %{url_effective}' https://doi.org/<doi>",
+  "source": "research/egg-quality/SCIENTIFIC_FORMULA_REGISTRY.md section 3 (references)",
+  "total": 18,
+  "resolved": 18,
+  "failed": 0,
+  "note": "HTTP 403 entries are publisher bot-protection (Wiley/ACS/T&F/MDPI) occurring after a successful DOI redirect; no DOI failed to resolve.",
+  "dois": [
+    { "doi": "10.1002/vms3.71143", "http": 403, "resolvedTo": "https://onlinelibrary.wiley.com/doi/10.1002/vms3.71143" },
+    { "doi": "10.1016/j.jfoodeng.2007.08.022", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0260877407004633" },
+    { "doi": "10.1016/j.psj.2020.12.062", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579120310166" },
+    { "doi": "10.1016/j.psj.2026.107314", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S003257912600934X" },
+    { "doi": "10.1016/j.psj.2026.107356", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579126009879" },
+    { "doi": "10.1016/j.psj.2026.107688", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579126013222" },
+    { "doi": "10.1016/j.psj.2026.108013", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579126016470" },
+    { "doi": "10.1021/acsomega.6c10822", "http": 403, "resolvedTo": "https://pubs.acs.org/acsodf/article/11/43/67906/5454242/Effects-of-Hydroponic-Barley-Green-Fodder" },
+    { "doi": "10.1079/wps19970014", "http": 403, "resolvedTo": "https://www.tandfonline.com/doi/full/10.1079/WPS19970014" },
+    { "doi": "10.1080/00071667508416224", "http": 403, "resolvedTo": "https://www.tandfonline.com/doi/abs/10.1080/00071667508416224" },
+    { "doi": "10.1093/ps/84.3.482", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579119445537" },
+    { "doi": "10.3382/ps.0411461", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579119377077" },
+    { "doi": "10.3382/ps.0611599", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579119352770" },
+    { "doi": "10.3382/ps.0632471", "http": 200, "resolvedTo": "https://linkinghub.elsevier.com/retrieve/pii/S0032579119466674" },
+    { "doi": "10.3390/ani16182819", "http": 403, "resolvedTo": "https://www.mdpi.com/2076-2615/16/18/2819" },
+    { "doi": "10.3390/ani16203201", "http": 403, "resolvedTo": "https://www.mdpi.com/2076-2615/16/20/3201" },
+    { "doi": "10.3390/foods15162850", "http": 403, "resolvedTo": "https://www.mdpi.com/2304-8158/15/16/2850" },
+    { "doi": "10.3390/foods15213956", "http": 403, "resolvedTo": "https://www.mdpi.com/2304-8158/15/21/3956" }
+  ]
+}

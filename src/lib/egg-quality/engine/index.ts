@@ -6,9 +6,12 @@ import {
   type DerivedValue,
   type MeasurementFieldKey,
   type MeasurementRecord,
+  type Observation,
+  type ObservationType,
   type SpeciesId,
 } from "../schema";
-import { registryFormula, type RegistryDerivationClass } from "../registry";
+import { perEggEligibility, type ObservationContractReason } from "../observation-contract";
+import { REGISTRY_FORMULAS, registryFormula, type RegistryDerivationClass } from "../registry";
 import { canonicalValues } from "../validation";
 import { formulaProvenance } from "../provenance";
 import {
@@ -38,13 +41,19 @@ import {
   type SurfaceAreaFormulaId,
 } from "./shell";
 import {
+  interpretationContractBlocked,
   usdaHaughGrade,
   usdaWeightClass,
   type InterpretationOutcome,
   type UsdaHaughInterpretation,
   type UsdaWeightClassInterpretation,
 } from "./interpretation";
-import type { FormulaContext, FormulaInputId, FormulaResult } from "./outcome";
+import {
+  formulaContractBlocked,
+  type FormulaContext,
+  type FormulaInputId,
+  type FormulaResult,
+} from "./outcome";
 
 /**
  * Batch API: all applicable formulas for one observation.
@@ -59,6 +68,13 @@ import type { FormulaContext, FormulaInputId, FormulaResult } from "./outcome";
  * persisted): the observation simply did not cover it, which is different from
  * a measurement that was attempted and is missing. Species-blocked formulas are
  * returned in `blocked` and are never persisted as a number (B2).
+ *
+ * Observation-type contract (A8): the gate is the first thing this function does.
+ * Only an `individual` observation is one egg; an `aggregate` summarises a group
+ * and a `synthetic` is an engineering fixture, so both are refused with a typed
+ * `contract-blocked` result for every formula and the arithmetic never runs. The
+ * refusal is unconditional — there is no override switch, because a per-egg
+ * number derived from a group mean would be pseudoreplication presented as data.
  */
 
 export interface ComputeDerivedInput {
@@ -66,6 +82,14 @@ export interface ComputeDerivedInput {
   readonly observationId: string;
   readonly datasetVersion: number;
   readonly species: SpeciesId;
+  /**
+   * The source observation's type (A8), copied from the stored record.
+   *
+   * Required on purpose: an omitted type must be a compile error, not a silent
+   * "assume individual". Every caller — single compute, the batch worker, any
+   * future caller — therefore states what it is computing.
+   */
+  readonly observationType: ObservationType;
   readonly measurements: MeasurementRecord;
   /** Injected clock: the only source of a timestamp in this module. */
   readonly computedAt: string;
@@ -92,6 +116,13 @@ export interface SkippedFormula {
   readonly reason: string;
 }
 
+/** The A8 refusal, reported once so a caller can show why nothing was computed. */
+export interface ContractBlock {
+  readonly observationType: ObservationType;
+  readonly reason: ObservationContractReason;
+  readonly message: string;
+}
+
 export type InterpretationResult =
   InterpretationOutcome<UsdaHaughInterpretation> | InterpretationOutcome<UsdaWeightClassInterpretation>;
 
@@ -104,6 +135,8 @@ export interface ComputeDerivedResult {
   readonly skipped: readonly SkippedFormula[];
   /** Only when `includeInterpretations` was set; species-gated outcomes stay gated. */
   readonly interpretations: readonly InterpretationResult[];
+  /** Set when the observation-type gate refused the record; nothing was computed. */
+  readonly contractBlock: ContractBlock | null;
 }
 
 /** Measurement fields a derived input stands for, so a stored row names real fields. */
@@ -163,9 +196,15 @@ export interface DerivedValueContext {
   readonly computedAt: string;
 }
 
-/** Converts one evaluation to the persisted row shape; species blocks persist nothing. */
+/**
+ * Converts one evaluation to the persisted row shape.
+ *
+ * A species block and an observation-type block persist nothing at all: there is
+ * no such thing as a stored number for a formula that never ran. Everything else
+ * becomes a row, with `missing-input` and `domain-error` recorded as such (A4).
+ */
 export function toDerivedValue(result: FormulaResult, context: DerivedValueContext): DerivedValue | null {
-  if (result.status === "species-gated") return null;
+  if (result.status === "species-gated" || result.status === "contract-blocked") return null;
   const inputFields = measurementInputsFor(result.formulaId);
   const base = {
     schemaVersion: EGG_QUALITY_SCHEMA_VERSION,
@@ -196,15 +235,66 @@ export function toDerivedValue(result: FormulaResult, context: DerivedValueConte
       missingInputs: missingFieldsFor(result.missingInputs),
     });
   }
-  return derivedValueSchema.parse({ ...base, value: null, status: "domain-error", missingInputs: [] });
+  if (result.status === "domain-error") {
+    return derivedValueSchema.parse({ ...base, value: null, status: "domain-error", missingInputs: [] });
+  }
+  // Unreachable by construction: every arm is handled above. Kept as a hard stop
+  // so a new FormulaResult arm can never be persisted by accident.
+  throw new Error(`Formula "${result.formulaId}" returned a status that cannot be persisted.`);
 }
 
 function numericValue(result: FormulaResult): number | null {
   return result.status === "ok" || result.status === "estimate" ? result.value : null;
 }
 
+/** Numeric registry entries, in registry order: every formula this engine implements. */
+function numericFormulaIds(): readonly string[] {
+  return REGISTRY_FORMULAS.filter((formula) => formula.outputKind === "numeric").map(
+    (formula) => formula.formulaId,
+  );
+}
+
+/** Interpretation registry entries the caller can ask for. */
+const INTERPRETATION_FORMULA_IDS = ["EQ-X-001", "EQ-X-002"] as const;
+
+/**
+ * The A8 refusal: one `contract-blocked` result per implemented formula, no
+ * numbers, no derived rows. Reported in the same shapes the caller already
+ * handles, so a UI can render "refused" without a second code path.
+ */
+function contractBlockedResult(
+  input: ComputeDerivedInput,
+  refusal: { readonly reason: ObservationContractReason; readonly message: string },
+): ComputeDerivedResult {
+  const evaluations = numericFormulaIds().map((formulaId) =>
+    formulaContractBlocked(formulaId, input.observationType, refusal.reason, refusal.message),
+  );
+  const interpretations: InterpretationResult[] =
+    input.includeInterpretations === true
+      ? INTERPRETATION_FORMULA_IDS.map((formulaId) =>
+          interpretationContractBlocked(formulaId, input.observationType, refusal.reason, refusal.message),
+        )
+      : [];
+  return {
+    derivedValues: [],
+    evaluations,
+    blocked: [],
+    skipped: [],
+    interpretations,
+    contractBlock: {
+      observationType: input.observationType,
+      reason: refusal.reason,
+      message: refusal.message,
+    },
+  };
+}
+
 /** Computes every applicable formula for one observation. */
 export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult {
+  // A8: the gate is first. An aggregate or synthetic observation is refused
+  // before any input is read, so no arithmetic and no derived row can exist.
+  const eligibility = perEggEligibility({ observationType: input.observationType });
+  if (!eligibility.allowed) return contractBlockedResult(input, eligibility);
   const context: FormulaContext = {
     species: input.species,
     electOutsideScope: input.electOutsideScope ?? false,
@@ -408,5 +498,45 @@ export function computeDerived(input: ComputeDerivedInput): ComputeDerivedResult
     }
   }
 
-  return { derivedValues, evaluations, blocked, skipped, interpretations };
+  return { derivedValues, evaluations, blocked, skipped, interpretations, contractBlock: null };
+}
+
+/** Everything the engine takes from a stored sample/protocol rather than the observation. */
+export interface ObservationEngineContext {
+  readonly species: SpeciesId;
+  /** Injected clock value for the computation timestamp (A16). */
+  readonly computedAt: string;
+  readonly albumenHeightPoints?: AlbumenHeightPointCount | null;
+  readonly electOutsideScope?: boolean;
+  readonly includeInterpretations?: boolean;
+  readonly surfaceAreaForSwusa?: SurfaceAreaFormulaId | null;
+  readonly waterDensityGPerCm3?: number | null;
+}
+
+/**
+ * Builds the engine input from a stored observation record.
+ *
+ * This is the call shape to prefer: `observationType` is read from the record, so
+ * a caller cannot forget it and cannot label an aggregate as an individual egg by
+ * omission. It also keeps the clock injected — `computedAt` still comes from the
+ * caller, never from the engine.
+ */
+export function engineInputForObservation(
+  observation: Pick<Observation, "id" | "projectId" | "datasetVersion" | "observationType" | "measurements">,
+  context: ObservationEngineContext,
+): ComputeDerivedInput {
+  return {
+    projectId: observation.projectId,
+    observationId: observation.id,
+    datasetVersion: observation.datasetVersion,
+    observationType: observation.observationType,
+    species: context.species,
+    measurements: observation.measurements,
+    computedAt: context.computedAt,
+    albumenHeightPoints: context.albumenHeightPoints ?? null,
+    electOutsideScope: context.electOutsideScope ?? false,
+    includeInterpretations: context.includeInterpretations ?? false,
+    surfaceAreaForSwusa: context.surfaceAreaForSwusa ?? null,
+    waterDensityGPerCm3: context.waterDensityGPerCm3 ?? null,
+  };
 }

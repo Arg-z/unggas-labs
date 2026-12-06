@@ -120,6 +120,7 @@ function buildReport(bundle: ProjectBundle): ReportData {
       observationId: observation.id,
       datasetVersion: observation.datasetVersion,
       species: sample?.species ?? "chicken",
+      observationType: observation.observationType,
       measurements: observation.measurements,
       computedAt: observation.createdAt,
       albumenHeightPoints: sample?.protocol.albumenHeightPoints ?? null,

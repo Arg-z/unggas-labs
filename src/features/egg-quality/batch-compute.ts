@@ -1,6 +1,7 @@
 "use client";
 
-import { computeDerived, type ComputeDerivedInput } from "@/lib/egg-quality/engine";
+import { computeDerived, type ComputeDerivedInput, type ContractBlock } from "@/lib/egg-quality/engine";
+import { partitionForPerEggStatistics } from "@/lib/egg-quality/observation-contract";
 import type { DerivedValue, EggSample, Observation } from "@/lib/egg-quality/schema";
 import {
   startBatchCompute,
@@ -24,6 +25,14 @@ import {
  *
  * Every outcome carries the job token the caller compares, including the
  * fallback: a stale run is identified by its token, not by the status.
+ *
+ * Observation-type refusals (A8) travel beside the rows. The worker returns
+ * persistable rows only, so a refused observation contributes no row and would
+ * otherwise be indistinguishable from one that had nothing to compute; the
+ * refusal is therefore carried as a typed `ContractBlock` per observation. It is
+ * read from the engine's own `contractBlock` on the synchronous path, and from
+ * `partitionForPerEggStatistics` — the same `perEggEligibility` the engine calls
+ * — on the worker path, so the UI never re-states the rule or its wording.
  */
 
 export interface SeriesComputation {
@@ -34,6 +43,8 @@ export interface SeriesComputation {
    */
   readonly status: "complete" | "cancelled" | "error" | "fallback";
   readonly resultsByObservation: ReadonlyMap<string, readonly DerivedValue[]>;
+  /** Observations the observation-type contract refused, by observation id. */
+  readonly contractBlocks: ReadonlyMap<string, ContractBlock>;
   readonly rowCount: number;
   readonly message: string | null;
 }
@@ -62,12 +73,32 @@ export function observationInput(
     observationId: observation.id,
     datasetVersion: observation.datasetVersion,
     species: sample?.species ?? "chicken",
+    observationType: observation.observationType,
     measurements: observation.measurements,
     computedAt: observation.createdAt,
     albumenHeightPoints: sample?.protocol.albumenHeightPoints ?? null,
     electOutsideScope,
     includeInterpretations: false,
   };
+}
+
+/**
+ * Refusals for a set of inputs, in the engine's own words.
+ *
+ * Used on the worker path, where only rows come back. `partitionForPerEggStatistics`
+ * calls the same `perEggEligibility` the engine gate calls, so this is the
+ * engine's answer obtained one call earlier, not a second rule.
+ */
+function contractBlocksFor(observations: readonly Observation[]): Map<string, ContractBlock> {
+  const blocks = new Map<string, ContractBlock>();
+  for (const rejection of partitionForPerEggStatistics(observations).excluded) {
+    blocks.set(rejection.id, {
+      observationType: rejection.observationType,
+      reason: rejection.reason,
+      message: rejection.message,
+    });
+  }
+  return blocks;
 }
 
 function groupByObservation(results: readonly DerivedValue[]): Map<string, DerivedValue[]> {
@@ -123,6 +154,7 @@ export function startSeriesCompute(options: SeriesComputeOptions): SeriesCompute
           jobId,
           status: "complete",
           resultsByObservation: groupByObservation(results),
+          contractBlocks: contractBlocksFor(options.observations),
           rowCount: results.length,
           message: null,
         };
@@ -132,6 +164,7 @@ export function startSeriesCompute(options: SeriesComputeOptions): SeriesCompute
           jobId,
           status: "cancelled",
           resultsByObservation: new Map<string, readonly DerivedValue[]>(),
+          contractBlocks: new Map<string, ContractBlock>(),
           rowCount: 0,
           message: null,
         };
@@ -153,18 +186,21 @@ function runSynchronous(
 ): SeriesComputation {
   const electOutsideScope = options.electOutsideScope ?? false;
   const results: DerivedValue[] = [];
+  const blocks = new Map<string, ContractBlock>();
   try {
     for (const observation of options.observations) {
       const computed = computeDerived(
         observationInput(observation, options.samples.get(observation.sampleId), electOutsideScope),
       );
       results.push(...computed.derivedValues);
+      if (computed.contractBlock) blocks.set(observation.id, computed.contractBlock);
     }
   } catch (error) {
     return {
       jobId,
       status: "error",
       resultsByObservation: new Map<string, readonly DerivedValue[]>(),
+      contractBlocks: new Map<string, ContractBlock>(),
       rowCount: 0,
       message: error instanceof Error ? error.message : reason,
     };
@@ -173,6 +209,7 @@ function runSynchronous(
     jobId,
     status: "fallback",
     resultsByObservation: groupByObservation(results),
+    contractBlocks: blocks,
     rowCount: results.length,
     message: reason,
   };

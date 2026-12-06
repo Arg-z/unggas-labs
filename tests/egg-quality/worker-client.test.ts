@@ -50,6 +50,7 @@ function observe(observationId: string): ObservationInput {
     observationId,
     datasetVersion: 1,
     species: "chicken",
+    observationType: "individual",
     measurements: { eggWeight: entry(60, "g"), eggLength: entry(57, "mm"), eggWidth: entry(45, "mm") },
     computedAt: FIXED_NOW,
   };

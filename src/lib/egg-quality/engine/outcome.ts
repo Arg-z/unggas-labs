@@ -1,4 +1,5 @@
-import type { DerivedUnit, MeasurementFieldKey, SpeciesId } from "../schema";
+import type { DerivedUnit, MeasurementFieldKey, ObservationType, SpeciesId } from "../schema";
+import type { ObservationContractReason } from "../observation-contract";
 import { toCanonical, conversionRecord, type ConversionRecord, type EggUnit } from "../units";
 import { formulaProvenance, type FormulaProvenance } from "../provenance";
 import type { RegistryDerivationClass } from "../registry";
@@ -7,12 +8,12 @@ import { evaluateSpeciesGate, type SpeciesGateOptions, type SpeciesGateWarningCo
 /**
  * The one result shape every Product 004 formula function returns (A1).
  *
- * Four outcomes, all typed: a value (status `ok`, or `estimate` when the
+ * Five outcomes, all typed: a value (status `ok`, or `estimate` when the
  * registry entry is estimate-labelled — the engine cannot choose), a
- * missing-input record, a domain error, or a species block. No function
- * returns NaN, Infinity or a clamped value, and no function returns a bare
- * number: a caller cannot use a value without also holding its formula id,
- * version, unit, derivation class and provenance (A2).
+ * missing-input record, a domain error, a species block, or an observation-type
+ * contract block (A8). No function returns NaN, Infinity or a clamped value, and
+ * no function returns a bare number: a caller cannot use a value without also
+ * holding its formula id, version, unit, derivation class and provenance (A2).
  */
 
 export type FormulaInputId = MeasurementFieldKey | "geometricMeanDiameterMm" | "surfaceAreaCm2";
@@ -99,7 +100,31 @@ export interface FormulaSpeciesBlockedResult {
   readonly provenance: FormulaProvenance;
 }
 
-export type FormulaResult = FormulaValueResult | FormulaMissingResult | FormulaDomainErrorResult | FormulaSpeciesBlockedResult;
+/**
+ * Observation-type block (A8).
+ *
+ * An `aggregate` observation summarises a group and a `synthetic` observation is
+ * an engineering fixture; neither is one egg, so neither may enter per-egg
+ * computation. The gate runs before any arithmetic in `computeDerived`, so this
+ * outcome means "refused", never "computed to nothing".
+ */
+export interface FormulaContractBlockedResult {
+  readonly status: "contract-blocked";
+  readonly formulaId: string;
+  readonly formulaVersion: string;
+  readonly observationType: ObservationType;
+  readonly reason: ObservationContractReason;
+  readonly message: string;
+  readonly warnings: readonly FormulaWarning[];
+  readonly provenance: FormulaProvenance;
+}
+
+export type FormulaResult =
+  | FormulaValueResult
+  | FormulaMissingResult
+  | FormulaDomainErrorResult
+  | FormulaSpeciesBlockedResult
+  | FormulaContractBlockedResult;
 
 function provenanceFor(formulaId: string): FormulaProvenance {
   const provenance = formulaProvenance(formulaId);
@@ -132,7 +157,12 @@ export interface FormulaValueArgs {
 export function formulaValue(formulaId: string, args: FormulaValueArgs): FormulaResult {
   const provenance = provenanceFor(formulaId);
   if (!Number.isFinite(args.value)) {
-    return formulaDomainError(formulaId, "invalid-measurement", "Computed value is not finite; the record is outside the formula's domain.", args.warnings ?? []);
+    return formulaDomainError(
+      formulaId,
+      "invalid-measurement",
+      "Computed value is not finite; the record is outside the formula's domain.",
+      args.warnings ?? [],
+    );
   }
   const warnings = [...(args.warnings ?? [])];
   if (provenance.estimateLabelled) {
@@ -207,9 +237,27 @@ export function formulaSpeciesBlocked(
   };
 }
 
+/** Builds the A8 refusal for one formula; it carries no number by construction. */
+export function formulaContractBlocked(
+  formulaId: string,
+  observationType: ObservationType,
+  reason: ObservationContractReason,
+  message: string,
+): FormulaContractBlockedResult {
+  return {
+    status: "contract-blocked",
+    formulaId,
+    formulaVersion: formulaVersion(formulaId),
+    observationType,
+    reason,
+    message,
+    warnings: [],
+    provenance: provenanceFor(formulaId),
+  };
+}
+
 export type GateOutcome =
-  | { readonly blocked: FormulaSpeciesBlockedResult }
-  | { readonly warnings: readonly FormulaWarning[] };
+  { readonly blocked: FormulaSpeciesBlockedResult } | { readonly warnings: readonly FormulaWarning[] };
 
 /**
  * Applies the species gate before any arithmetic (B2). A blocked species never

@@ -25,6 +25,7 @@ function input(
     observationId,
     datasetVersion: 2,
     species: "chicken",
+    observationType: "individual",
     measurements,
     computedAt: FIXED_NOW,
     albumenHeightPoints: 3,

@@ -53,6 +53,12 @@ export interface EggBatchComputeResponse {
  * Runs one batch and posts progress, complete or error messages as it goes.
  * Pure with respect to the outside world: the caller owns the sink and the
  * job id, so the same request always produces the same messages and results.
+ *
+ * The worker holds no gate of its own on purpose: it calls `computeDerived`, so
+ * the observation-type contract (A8) is enforced once, in the engine, for the
+ * main thread and the worker alike. An `aggregate` or `synthetic` input therefore
+ * contributes no derived rows to `results` — never a group mean turned into a
+ * per-egg value.
  */
 export function runBatchJob(
   request: BatchComputeRequest,

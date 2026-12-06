@@ -17,6 +17,8 @@ const BASE = {
   observationId: "o1",
   datasetVersion: 1,
   computedAt: FIXED_NOW,
+  /** A8: only an individual egg may enter per-egg computation. */
+  observationType: "individual",
 } as const;
 
 function fullRecord(): MeasurementRecord {

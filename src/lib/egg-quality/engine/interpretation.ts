@@ -10,7 +10,8 @@ import {
   USDA_WEIGHT_CLASS_LOT_OZ_PER_DOZEN,
 } from "../constants";
 import { formulaProvenance, type FormulaProvenance } from "../provenance";
-import type { SpeciesId } from "../schema";
+import type { ObservationType, SpeciesId } from "../schema";
+import type { ObservationContractReason } from "../observation-contract";
 import { requireChickenReference } from "../species-gate";
 import type { DomainErrorCode, FormulaInputId } from "./outcome";
 
@@ -30,7 +31,8 @@ import type { DomainErrorCode, FormulaInputId } from "./outcome";
 
 export type UsdaHaughBand = "AA" | "A" | "B";
 
-export type UsdaWeightClass = "jumbo" | "extra-large" | "large" | "medium" | "small" | "peewee" | "outside-standard";
+export type UsdaWeightClass =
+  "jumbo" | "extra-large" | "large" | "medium" | "small" | "peewee" | "outside-standard";
 
 export type InterpretationWarningCode =
   | "not-a-grade"
@@ -44,7 +46,22 @@ export interface InterpretationWarning {
   readonly message: string;
 }
 
-export type InterpretationStatus = "interpretation" | "species-gated" | "missing-input" | "domain-error";
+export type InterpretationStatus =
+  "interpretation" | "species-gated" | "missing-input" | "domain-error" | "contract-blocked";
+
+/**
+ * Observation-type refusal (A8). An aggregate or synthetic observation can never
+ * receive a grade or a weight class, because both are read off per-egg values the
+ * contract forbids computing.
+ */
+export interface InterpretationContractBlocked {
+  readonly status: "contract-blocked";
+  readonly formulaId: string;
+  readonly observationType: ObservationType;
+  readonly reason: ObservationContractReason;
+  readonly message: string;
+  readonly provenance: FormulaProvenance;
+}
 
 export interface InterpretationBlocked {
   readonly status: "species-gated";
@@ -103,7 +120,8 @@ export type InterpretationOutcome<T> =
   | T
   | InterpretationBlocked
   | InterpretationMissing
-  | InterpretationDomainError;
+  | InterpretationDomainError
+  | InterpretationContractBlocked;
 
 const BAND_LABELS: Readonly<Record<UsdaHaughBand, string>> = {
   AA: "firm (AA)",
@@ -149,7 +167,13 @@ export function usdaHaughGrade(input: UsdaHaughInput): InterpretationOutcome<Usd
   const provenance = provenanceOrThrow("EQ-X-001");
   const gate = requireChickenReference("EQ-X-001", input.species);
   if (!gate.allowed) {
-    return { status: "species-gated", formulaId: "EQ-X-001", species: input.species, message: gate.message, provenance };
+    return {
+      status: "species-gated",
+      formulaId: "EQ-X-001",
+      species: input.species,
+      message: gate.message,
+      provenance,
+    };
   }
   if (input.haughUnit === null) {
     return { status: "missing-input", formulaId: "EQ-X-001", missingInputs: ["albumenHeight"], provenance };
@@ -208,11 +232,19 @@ export interface UsdaWeightClassInput {
  * rate per dozen; the lot minima and the 3.3 % lot tolerance are lot rules and
  * are never applied to one egg.
  */
-export function usdaWeightClass(input: UsdaWeightClassInput): InterpretationOutcome<UsdaWeightClassInterpretation> {
+export function usdaWeightClass(
+  input: UsdaWeightClassInput,
+): InterpretationOutcome<UsdaWeightClassInterpretation> {
   const provenance = provenanceOrThrow("EQ-X-002");
   const gate = requireChickenReference("EQ-X-002", input.species);
   if (!gate.allowed) {
-    return { status: "species-gated", formulaId: "EQ-X-002", species: input.species, message: gate.message, provenance };
+    return {
+      status: "species-gated",
+      formulaId: "EQ-X-002",
+      species: input.species,
+      message: gate.message,
+      provenance,
+    };
   }
   if (input.eggWeightG === null) {
     return { status: "missing-input", formulaId: "EQ-X-002", missingInputs: ["eggWeight"], provenance };
@@ -267,9 +299,31 @@ export function usdaWeightClass(input: UsdaWeightClassInput): InterpretationOutc
     eggWeightG: input.eggWeightG,
     perDozenEquivalentOz,
     basis: "individual-egg minimum at the rate per dozen (AMS 56 Table I)",
-    referenceText: "AMS 56 §56.218 Table I (chicken): consumer weight classes per dozen. Reference display only.",
+    referenceText:
+      "AMS 56 §56.218 Table I (chicken): consumer weight classes per dozen. Reference display only.",
     warnings,
     provenance,
+  };
+}
+
+/**
+ * Builds the A8 refusal for one interpretation. It is produced by the engine, not
+ * by the interpretation function, because the block happens before the grade or
+ * class body runs at all.
+ */
+export function interpretationContractBlocked(
+  formulaId: string,
+  observationType: ObservationType,
+  reason: ObservationContractReason,
+  message: string,
+): InterpretationContractBlocked {
+  return {
+    status: "contract-blocked",
+    formulaId,
+    observationType,
+    reason,
+    message,
+    provenance: provenanceOrThrow(formulaId),
   };
 }
 

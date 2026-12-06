@@ -20,8 +20,10 @@ import {
   type ImportRecord,
   type LabProject,
   type Observation,
+  type ObservationType,
   type Treatment,
 } from "./schema";
+import { perEggEligibility, type ObservationContractReason } from "./observation-contract";
 import { contentFingerprint } from "./hash";
 import {
   planImport,
@@ -514,6 +516,67 @@ export function planDerivedValueWrites(
   };
 }
 
+/** Why a derived-value write was refused (A8). */
+export type DerivedWriteRejectionCode = "observation-not-individual";
+
+export interface DerivedWriteRejection {
+  readonly code: DerivedWriteRejectionCode;
+  /** The observation the values were meant for. */
+  readonly observationId: string;
+  readonly observationType: ObservationType;
+  readonly reason: ObservationContractReason;
+  readonly message: string;
+}
+
+/**
+ * Whether derived values may be stored for this observation (A8).
+ *
+ * Pure and reusable: the write path calls it inside its transaction and a UI can
+ * call it before offering a save button, so the answer cannot drift between the
+ * two. Only an `individual` observation is one egg; an `aggregate` summarises a
+ * group and a `synthetic` is an engineering fixture.
+ */
+export function derivedWriteEligibility(observation: {
+  readonly id: string;
+  readonly observationType: ObservationType;
+}): { readonly allowed: true } | { readonly allowed: false; readonly rejection: DerivedWriteRejection } {
+  const eligibility = perEggEligibility(observation);
+  if (eligibility.allowed) return { allowed: true };
+  return {
+    allowed: false,
+    rejection: {
+      code: "observation-not-individual",
+      observationId: observation.id,
+      observationType: observation.observationType,
+      reason: eligibility.reason,
+      message: eligibility.message,
+    },
+  };
+}
+
+/**
+ * Typed refusal from the write path. A caller catches it with `instanceof` and
+ * reads `code` (plus the reason and the message it can show), so a refused write
+ * is never mistaken for a storage failure.
+ */
+export class DerivedWriteRejectedError extends Error {
+  readonly code: DerivedWriteRejectionCode;
+  readonly observationId: string;
+  readonly observationType: ObservationType;
+  readonly reason: ObservationContractReason;
+  readonly rejection: DerivedWriteRejection;
+
+  constructor(rejection: DerivedWriteRejection) {
+    super(rejection.message);
+    this.name = "DerivedWriteRejectedError";
+    this.code = rejection.code;
+    this.observationId = rejection.observationId;
+    this.observationType = rejection.observationType;
+    this.reason = rejection.reason;
+    this.rejection = rejection;
+  }
+}
+
 export interface DatasetSnapshotInput {
   readonly projectId: string;
   readonly version: number;
@@ -813,6 +876,11 @@ export interface DerivedWriteResult {
  * Stores derived values for one observation in a single transaction. Values are
  * never overwritten across formula versions: an older version stays queryable
  * and is reported as stale for the recompute offer (A15).
+ *
+ * A8 defense in depth: the engine already refuses non-individual observations, and
+ * this writer refuses them again from the stored row (throwing a typed
+ * `DerivedWriteRejectedError`), so a caller that skipped the engine cannot persist
+ * a per-egg number for a group mean or a fixture.
  */
 export async function writeDerivedValues(
   observationId: string,
@@ -830,6 +898,11 @@ export async function writeDerivedValues(
       transaction.objectStore("observations").get(observationId) as IDBRequest<Observation | undefined>,
     );
     if (!observation) throw new Error(`Unknown observation ${observationId}.`);
+    // A8 storage guard: the observation is loaded inside this transaction, so the
+    // decision is made on the stored row, not on what the caller claims. A refused
+    // write throws, the transaction aborts and nothing is persisted.
+    const eligibility = derivedWriteEligibility(observation);
+    if (!eligibility.allowed) throw new DerivedWriteRejectedError(eligibility.rejection);
     const existing = await requestToPromise(
       transaction.objectStore("derivedValues").index("observationId").getAll(observationId) as IDBRequest<
         DerivedValue[]

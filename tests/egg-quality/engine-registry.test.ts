@@ -289,6 +289,7 @@ describe("engine ↔ registry wiring", () => {
       observationId: "o1",
       datasetVersion: 1,
       species: "chicken",
+      observationType: "individual",
       measurements,
       computedAt: FIXED_NOW,
       albumenHeightPoints: 1,

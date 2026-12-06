@@ -478,6 +478,11 @@ const en = {
   eqExportAnalysisNote: "Treatment-level summaries are exported from the statistics section, where the grouping policy is chosen, so this document carries the per-egg statistics only.",
   eqExportNotPrinted: "Not printed: this block is machine state. The report below is the record.",
   eqExportAnalysisElsewhere: "This backup holds the whole database and is the file a restore reads. For one project as a readable analysis document, open that project's report and use its Analysis JSON export; the two files have different jobs.",
+  eqContractBlockedRow: "Not computed for this observation type",
+  eqContractBlocked:
+    "Only individual egg observations can be computed. Aggregate and synthetic rows are reference-only.",
+  eqContractBlockedNotice:
+    "The engine refused this record before any arithmetic ran, so no value was computed and nothing can be saved for it.",
 };
 
 const id: Record<keyof typeof en, string> = {
@@ -960,6 +965,11 @@ const id: Record<keyof typeof en, string> = {
   eqExportAnalysisNote: "Ringkasan tingkat perlakuan diekspor dari bagian statistik, tempat kebijakan pengelompokan dipilih, sehingga dokumen ini hanya memuat statistik per telur.",
   eqExportNotPrinted: "Tidak dicetak: blok ini adalah status mesin. Laporan di bawah adalah rekamannya.",
   eqExportAnalysisElsewhere: "Cadangan ini memuat seluruh basis data dan merupakan berkas yang dibaca saat pemulihan. Untuk satu proyek sebagai dokumen analisis yang terbaca, buka laporan proyek tersebut dan gunakan ekspor JSON analisisnya; kedua berkas punya tugas berbeda.",
+  eqContractBlockedRow: "Tidak dihitung untuk jenis observasi ini",
+  eqContractBlocked:
+    "Hanya observasi telur individual yang dapat dihitung. Baris agregat dan sintetis hanya untuk rujukan.",
+  eqContractBlockedNotice:
+    "Mesin menolak catatan ini sebelum aritmetika dijalankan, sehingga tidak ada nilai yang dihitung dan tidak ada yang dapat disimpan untuknya.",
 };
 
 export const dictionaries = { en, id };

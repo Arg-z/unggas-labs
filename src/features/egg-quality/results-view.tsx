@@ -276,6 +276,7 @@ export function ResultsView({
         observationId: observationToCompute.id,
         datasetVersion: observationToCompute.datasetVersion,
         species: sample?.species ?? "chicken",
+        observationType: observationToCompute.observationType,
         measurements: observationToCompute.measurements,
         computedAt: nowIso(),
         albumenHeightPoints: sample?.protocol.albumenHeightPoints ?? null,
@@ -309,6 +310,10 @@ export function ResultsView({
   }
 
   const visibleResult = result && computedFor === observation?.id ? result : null;
+  /** A8 refusal from the engine for the record on screen; null when it was computable. */
+  const visibleContractBlock = visibleResult?.contractBlock ?? null;
+  /** The same refusal for the batch: the worker returns rows only, so the bridge carries it. */
+  const batchContractBlock = observation && batchOutcome ? batchOutcome.contractBlocks.get(observation.id) ?? null : null;
   const batchRowsForSelection = observation && batchOutcome ? [...(batchOutcome.resultsByObservation.get(observation.id) ?? [])].sort(byFormulaId) : [];
   const batchPercent =
     batchProgress === null
@@ -476,20 +481,24 @@ export function ResultsView({
           </p>
         ) : null}
 
-        {batchRowsForSelection.length > 0 ? (
+        {batchRowsForSelection.length > 0 || batchContractBlock !== null ? (
           <div className="mt-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4 className="text-sm font-medium text-foreground">{tr("eqBatchRows")}</h4>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void persistBatchRows(batchRowsForSelection)}
-                disabled={busy}
-              >
-                {tr("eqBatchSaveRows")}
-              </Button>
+              {batchRowsForSelection.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void persistBatchRows(batchRowsForSelection)}
+                  disabled={busy}
+                >
+                  {tr("eqBatchSaveRows")}
+                </Button>
+              ) : null}
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqBatchRowsLead")}</p>
+            {batchRowsForSelection.length > 0 ? (
+              <p className="mt-1 text-xs leading-relaxed text-muted">{tr("eqBatchRowsLead")}</p>
+            ) : null}
             <div className="mt-2">
               <ScrollArea label={tr("eqBatchRows")}>
                 <table className="w-full min-w-[32rem] border-collapse">
@@ -503,6 +512,17 @@ export function ResultsView({
                     </tr>
                   </thead>
                   <tbody>
+                    {batchContractBlock !== null ? (
+                      <tr className="border-b border-line/60">
+                        <td colSpan={5} className="px-3 py-2 align-top text-xs leading-relaxed">
+                          <span className="font-medium text-amber-800 dark:text-amber-200">
+                            {tr("eqContractBlockedRow")}
+                          </span>
+                          <span className="mt-1 block text-muted">{tr("eqContractBlocked")}</span>
+                          <span className="mt-1 block text-muted">{batchContractBlock.message}</span>
+                        </td>
+                      </tr>
+                    ) : null}
                     {batchRowsForSelection.map((row) => (
                       <tr key={row.id} className="border-b border-line/60 last:border-0">
                         <Td className="font-mono text-xs">{row.formulaId}</Td>
@@ -545,7 +565,15 @@ export function ResultsView({
             </Button>
           </div>
 
-          {visibleResult.evaluations.length === 0 ? (
+          {visibleContractBlock !== null ? (
+            <Note tone="warn" title={tr("eqContractBlockedRow")} className="mt-3">
+              <p>{tr("eqContractBlocked")}</p>
+              <p className="mt-1">{tr("eqContractBlockedNotice")}</p>
+              <p className="mt-1 font-mono text-[11px]">{visibleContractBlock.message}</p>
+            </Note>
+          ) : null}
+
+          {visibleContractBlock !== null ? null : visibleResult.evaluations.length === 0 ? (
             <div className="mt-2">
               <EmptyState>{tr("eqNoDerived")}</EmptyState>
             </div>
@@ -575,7 +603,11 @@ export function ResultsView({
                           </p>
                         ) : (
                           <p className="text-sm font-medium text-red-700 dark:text-red-300">
-                            {evaluation.status === "missing-input" ? tr("eqMissingInput") : tr("eqDomainError")}
+                            {evaluation.status === "missing-input"
+                              ? tr("eqMissingInput")
+                              : evaluation.status === "contract-blocked"
+                                ? tr("eqContractBlockedRow")
+                                : tr("eqDomainError")}
                           </p>
                         )}
                       </div>
@@ -612,7 +644,7 @@ export function ResultsView({
             </ul>
           )}
 
-          {visibleResult.interpretations.length > 0 ? (
+          {visibleContractBlock === null && visibleResult.interpretations.length > 0 ? (
             <div className="mt-4 rounded-md border border-line p-3">
               <h4 className="text-sm font-semibold text-foreground">{tr("eqInterpretation")}</h4>
               <ul className="mt-1 divide-y divide-line">

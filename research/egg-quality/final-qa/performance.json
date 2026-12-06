@@ -1,0 +1,304 @@
+{
+  "revision": "29af60f",
+  "base": "http://127.0.0.1:3200",
+  "method": "Playwright Node-side timing around awaited UI signals (includes IPC overhead); stats over run samples (median/p95 linear interpolation)",
+  "env": {
+    "host": "muse-2 (4 vCPU, 7 GB RAM)",
+    "browser": "Chromium headed, DISPLAY :1",
+    "playwright": "1.65.2",
+    "note": "synthetic engineering fixtures, LCG-seeded CSVs; not real measurements"
+  },
+  "readiness": [
+    {
+      "run": 1,
+      "gotoToH1Ms": 162.4,
+      "nav": {
+        "ttfb": 7.0999999940395355,
+        "dcl": 90.2000000178814,
+        "load": 125.59999999403954
+      }
+    },
+    {
+      "run": 2,
+      "gotoToH1Ms": 56.8,
+      "nav": {
+        "ttfb": 8.800000011920929,
+        "dcl": 33.099999994039536,
+        "load": 34.900000005960464
+      }
+    },
+    {
+      "run": 3,
+      "gotoToH1Ms": 49.2,
+      "nav": {
+        "ttfb": 7,
+        "dcl": 24.19999998807907,
+        "load": 25.799999982118607
+      }
+    },
+    {
+      "run": 4,
+      "gotoToH1Ms": 41.3,
+      "nav": {
+        "ttfb": 5.299999982118607,
+        "dcl": 20.799999982118607,
+        "load": 22.399999976158142
+      }
+    },
+    {
+      "run": 5,
+      "gotoToH1Ms": 73.7,
+      "nav": {
+        "ttfb": 12.699999988079071,
+        "dcl": 28.899999976158142,
+        "load": 30.299999982118607
+      }
+    }
+  ],
+  "small": {
+    "rows": 50,
+    "nSamples": 5,
+    "fixtureCsv": "/data/home/eq419-visual-evidence/k6/fixture-small.csv",
+    "csvPath": "/data/home/eq419-visual-evidence/k6/fixture-small.csv",
+    "parsePreview": [
+      903.9,
+      895.9,
+      907.9,
+      896.3,
+      891.2
+    ],
+    "applyImport": [
+      133.3,
+      137.1,
+      133.7,
+      94.4,
+      135.2
+    ],
+    "saveDerived": [
+      65.4,
+      65.3,
+      69,
+      68,
+      63.4
+    ],
+    "batchCompute": [
+      113.5,
+      113.1,
+      117.8,
+      135.4,
+      114.2
+    ],
+    "cancelLatency": [
+      36.1,
+      3005.7,
+      34.2
+    ],
+    "cancelOutcome": [
+      "cancel-clicked: Batch cancelled; nothing was written.",
+      "no-cancel-button: Computed in a Web Worker · 600 derived rows",
+      "cancel-clicked: Batch cancelled; nothing was written."
+    ],
+    "statistics": [
+      2125.4,
+      2124.7,
+      2125.8,
+      2116.2,
+      2112
+    ],
+    "charts": [
+      19.1,
+      11.9,
+      12.9,
+      15.6,
+      14.2
+    ],
+    "backupCreate": [
+      71.2,
+      120.1,
+      88.6,
+      100.7,
+      87.6
+    ],
+    "backupDownload": [
+      52.5,
+      46.1,
+      32.1,
+      28.6,
+      39.2
+    ],
+    "restore": [
+      42.2,
+      42.4,
+      38.4,
+      41.7,
+      37
+    ],
+    "exportMeasurements": [
+      64.5,
+      76.4,
+      76.2,
+      73,
+      79.1
+    ],
+    "exportDerived": [
+      81.1,
+      81.4,
+      60.7,
+      79,
+      81
+    ],
+    "idbRead": [
+      1,
+      1,
+      2,
+      1,
+      1,
+      3,
+      1,
+      2,
+      1,
+      1,
+      4,
+      1,
+      1,
+      2,
+      3,
+      4,
+      2,
+      3,
+      7,
+      2
+    ],
+    "idbWrite": [
+      0,
+      3,
+      3,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1
+    ],
+    "clearAll": [
+      1618.6,
+      1560.7,
+      1678.7,
+      1679.2,
+      1631.8
+    ],
+    "observationCount": 50
+  },
+  "large": {
+    "rows": 5000,
+    "nSamples": 50,
+    "fixtureCsv": "/data/home/eq419-visual-evidence/k6/fixture-large.csv",
+    "csvPath": "/data/home/eq419-visual-evidence/k6/fixture-large.csv",
+    "parsePreview": [
+      951.3,
+      972.2,
+      968.4
+    ],
+    "applyImport": [
+      1032.8,
+      1092.6,
+      1087.3
+    ],
+    "saveDerived": [
+      109.5,
+      100.8,
+      100.2
+    ],
+    "batchCompute": [
+      137.6,
+      167.3,
+      160.6
+    ],
+    "cancelLatency": [
+      3008.6,
+      35,
+      86.1
+    ],
+    "cancelOutcome": [
+      "no-cancel-button: Computed in a Web Worker · 6000 derived rows",
+      "cancel-clicked: Batch cancelled; nothing was written.",
+      "cancel-clicked: Batch cancelled; nothing was written."
+    ],
+    "statistics": [
+      2149.9,
+      2185.8,
+      2182.5
+    ],
+    "charts": [
+      15.2,
+      12.5,
+      14.7
+    ],
+    "backupCreate": [
+      505.7,
+      505.2,
+      508.8
+    ],
+    "backupDownload": [
+      83.9,
+      74.7,
+      78.6
+    ],
+    "restore": [
+      1019.4,
+      993.8,
+      1082.2
+    ],
+    "exportMeasurements": [
+      282.5,
+      375.9,
+      317.1
+    ],
+    "exportDerived": [
+      53.4,
+      52.6,
+      48.7
+    ],
+    "idbRead": [
+      103,
+      101,
+      100,
+      102,
+      102,
+      102,
+      100,
+      101,
+      101,
+      104,
+      102,
+      102,
+      102,
+      104,
+      105,
+      102,
+      103,
+      102,
+      102,
+      103
+    ],
+    "idbWrite": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "clearAll": [
+      6238.5,
+      7028.1,
+      6641.5
+    ],
+    "observationCount": 5000
+  }
+}

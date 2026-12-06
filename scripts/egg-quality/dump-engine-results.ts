@@ -199,6 +199,8 @@ function evaluateCase(
     projectId: "grid",
     observationId: caseId,
     datasetVersion: 1,
+    // The grid models one egg per case; A8 requires the type to be stated.
+    observationType: "individual",
     species,
     measurements,
     computedAt: GENERATED_AT_PLACEHOLDER,
